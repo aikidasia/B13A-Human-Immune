@@ -1,0 +1,755 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Macrophage Patrol: First Responders</title>
+  <style>
+    @font-face {
+      font-family: 'LilitaOne';
+      src: url('assets/fonts/LilitaOne-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #080d1a;
+      font-family: 'VarelaRound', system-ui, -apple-system, sans-serif;
+      color: #f0f9ff;
+    }
+
+    #game-root {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-root canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Overlay container */
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Top HUD Bar */
+    #hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      width: 100%;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hud-pill {
+      background: rgba(11, 18, 38, 0.84);
+      border: 2px solid rgba(45, 212, 191, 0.35);
+      border-radius: 14px;
+      padding: 7px 13px;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .hud-pill.fever-alert {
+      border-color: #ff4d6d;
+      background: rgba(58, 12, 26, 0.9);
+      animation: feverPulse 0.7s infinite alternate;
+    }
+
+    @keyframes feverPulse {
+      from { box-shadow: 0 0 10px rgba(255, 77, 109, 0.5); }
+      to { box-shadow: 0 0 22px rgba(255, 138, 0, 0.85); }
+    }
+
+    .stat-block {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 118px;
+    }
+
+    .stat-label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      font-size: 12px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #9dd9e6;
+      line-height: 1;
+    }
+
+    .stat-value {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 15px;
+      color: #ffffff;
+      letter-spacing: 0.02em;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 9px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.12s linear;
+    }
+
+    #health-fill {
+      background: linear-gradient(90deg, #ff3b6b, #ff758f);
+      box-shadow: 0 0 10px rgba(255, 59, 107, 0.65);
+    }
+
+    #stamina-fill {
+      background: linear-gradient(90deg, #06d6a0, #38f2e6);
+      box-shadow: 0 0 10px rgba(56, 242, 230, 0.65);
+    }
+
+    #stamina-fill.exhausted {
+      background: linear-gradient(90deg, #9d4edd, #ff4d6d);
+    }
+
+    .metric-chip {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 0 6px;
+      min-width: 58px;
+    }
+
+    .metric-chip .label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #8cc9d9;
+      line-height: 1.1;
+    }
+
+    .metric-chip .val {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 20px;
+      line-height: 1.1;
+      color: #ffffff;
+    }
+
+    .metric-chip .val.bacteria-val {
+      color: #ff5c8a;
+    }
+
+    .metric-chip .val.score-val {
+      color: #ffd166;
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      border: 2px solid rgba(56, 242, 230, 0.4);
+      background: rgba(11, 18, 38, 0.85);
+      color: #e2f8ff;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 18px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .icon-btn:hover, .icon-btn:focus-visible {
+      border-color: #38f2e6;
+      background: rgba(20, 40, 74, 0.95);
+      outline: none;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.93);
+    }
+
+    /* Center Status Banner (Fever / Wave / Healing) */
+    #status-banner {
+      position: fixed;
+      top: 76px;
+      left: 50%;
+      transform: translateX(-50%);
+      pointer-events: none;
+      padding: 8px 22px;
+      border-radius: 999px;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 22px;
+      letter-spacing: 0.04em;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      white-space: nowrap;
+      z-index: 12;
+    }
+
+    #status-banner.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    #status-banner.wave {
+      background: linear-gradient(135deg, rgba(14, 116, 144, 0.94), rgba(15, 23, 42, 0.94));
+      border: 2px solid #38f2e6;
+      color: #e0fffe;
+    }
+
+    #status-banner.fever {
+      background: linear-gradient(135deg, rgba(220, 38, 38, 0.95), rgba(234, 88, 12, 0.95));
+      border: 2px solid #fde047;
+      color: #fffbeb;
+    }
+
+    #status-banner.heal {
+      background: linear-gradient(135deg, rgba(5, 150, 105, 0.94), rgba(13, 148, 136, 0.94));
+      border: 2px solid #a7f3d0;
+      color: #ecfdf5;
+    }
+
+    /* Bottom Action Row (Controls tip + Cytokine Flare button) */
+    #hud-bottom {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      width: 100%;
+      gap: 12px;
+    }
+
+    #zone-legend {
+      background: rgba(11, 18, 38, 0.76);
+      border: 1px solid rgba(56, 242, 230, 0.25);
+      border-radius: 12px;
+      padding: 6px 12px;
+      font-size: 13px;
+      color: #bae6fd;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      backdrop-filter: blur(4px);
+    }
+
+    .legend-dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+
+    #btn-flare {
+      pointer-events: auto;
+      position: relative;
+      margin-left: auto;
+      min-width: 158px;
+      min-height: 54px;
+      padding: 10px 18px;
+      border-radius: 18px;
+      border: 2px solid #ffd166;
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      color: #fffbeb;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 18px;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      box-shadow: 0 6px 20px rgba(245, 158, 11, 0.45);
+      transition: transform 0.1s ease, filter 0.15s ease, opacity 0.15s ease;
+    }
+
+    #btn-flare:hover:not(:disabled) {
+      filter: brightness(1.1);
+      transform: translateY(-1px);
+    }
+
+    #btn-flare:active:not(:disabled) {
+      transform: scale(0.95);
+    }
+
+    #btn-flare:disabled {
+      background: rgba(30, 41, 59, 0.85);
+      border-color: rgba(148, 163, 184, 0.45);
+      color: #94a3b8;
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+
+    #btn-flare .sub {
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      opacity: 0.92;
+      text-transform: uppercase;
+    }
+
+    /* Fullscreen Overlays (Title, Pause, Game Over) */
+    .overlay-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: radial-gradient(circle at center, rgba(8, 15, 34, 0.52) 0%, rgba(6, 10, 24, 0.82) 100%);
+      pointer-events: auto;
+    }
+
+    .panel-card {
+      width: min(560px, 94vw);
+      max-height: 92dvh;
+      overflow-y: auto;
+      background: linear-gradient(160deg, rgba(13, 24, 49, 0.94), rgba(9, 15, 34, 0.96));
+      border: 2px solid rgba(56, 242, 230, 0.55);
+      border-radius: 26px;
+      padding: 26px 28px;
+      text-align: center;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.65), 0 0 36px rgba(22, 211, 200, 0.18);
+    }
+
+    .eyebrow {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(56, 242, 230, 0.15);
+      border: 1px solid rgba(56, 242, 230, 0.45);
+      color: #5eead4;
+      font-size: 12px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .game-title {
+      margin: 0;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: clamp(34px, 6vw, 52px);
+      line-height: 1.02;
+      color: #ffffff;
+      text-shadow: 0 4px 16px rgba(6, 214, 160, 0.35);
+      letter-spacing: 0.02em;
+    }
+
+    .game-title span {
+      color: #38f2e6;
+    }
+
+    .subtitle {
+      margin: 10px auto 18px;
+      font-size: 15px;
+      line-height: 1.45;
+      color: #cbd5e1;
+      max-width: 440px;
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin: 0 0 20px;
+      text-align: left;
+    }
+
+    .ctrl-item {
+      background: rgba(15, 29, 58, 0.8);
+      border: 1px solid rgba(94, 234, 212, 0.22);
+      border-radius: 14px;
+      padding: 10px 12px;
+      font-size: 13px;
+      line-height: 1.35;
+      color: #e2f8ff;
+    }
+
+    .ctrl-item strong {
+      display: block;
+      color: #ffd166;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 3px;
+    }
+
+    .cta-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .btn-primary {
+      pointer-events: auto;
+      min-width: 190px;
+      min-height: 50px;
+      padding: 12px 28px;
+      border-radius: 16px;
+      border: 2px solid #7ef9ef;
+      background: linear-gradient(135deg, #06d6a0, #0ea5e9);
+      color: #051626;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 22px;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(6, 214, 160, 0.45);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary:active {
+      transform: scale(0.96);
+    }
+
+    .btn-secondary {
+      pointer-events: auto;
+      min-width: 140px;
+      min-height: 46px;
+      padding: 10px 20px;
+      border-radius: 14px;
+      border: 2px solid rgba(148, 163, 184, 0.45);
+      background: rgba(15, 23, 42, 0.85);
+      color: #e2e8f0;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 18px;
+      cursor: pointer;
+    }
+
+    .best-line {
+      margin-top: 14px;
+      font-size: 13px;
+      color: #94a3b8;
+    }
+
+    .best-line span {
+      color: #ffd166;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 15px;
+    }
+
+    .summary-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 16px 0 20px;
+    }
+
+    .summary-box {
+      background: rgba(15, 29, 58, 0.85);
+      border: 1px solid rgba(56, 242, 230, 0.25);
+      border-radius: 14px;
+      padding: 10px 8px;
+    }
+
+    .summary-box .k {
+      font-size: 11px;
+      text-transform: uppercase;
+      color: #9dd9e6;
+      letter-spacing: 0.05em;
+    }
+
+    .summary-box .v {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 26px;
+      color: #ffffff;
+      margin-top: 2px;
+    }
+
+    /* Compact phone / narrow viewport adjustments */
+    @media (max-width: 860px), (max-height: 460px) {
+      #ui-layer {
+        padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+      }
+      /* Keep top-left clear of host play menu on narrow/phone viewports */
+      #hud-top {
+        padding-left: 44px;
+      }
+      .hud-pill {
+        padding: 5px 9px;
+        gap: 7px;
+        border-radius: 11px;
+      }
+      .stat-block {
+        min-width: 88px;
+      }
+      .stat-value {
+        font-size: 13px;
+      }
+      .metric-chip {
+        min-width: 44px;
+        padding: 0 3px;
+      }
+      .metric-chip .val {
+        font-size: 16px;
+      }
+      #zone-legend {
+        display: none;
+      }
+      #btn-flare {
+        min-width: 132px;
+        min-height: 48px;
+        font-size: 16px;
+        padding: 7px 14px;
+      }
+      #status-banner {
+        top: 60px;
+        font-size: 17px;
+        padding: 6px 16px;
+      }
+      .overlay-backdrop {
+        padding: 10px;
+      }
+      .panel-card {
+        width: min(680px, 95vw);
+        padding: 12px 16px;
+        border-radius: 18px;
+      }
+      .eyebrow {
+        font-size: 10px;
+        padding: 2px 10px;
+        margin-bottom: 4px;
+      }
+      .game-title {
+        font-size: 28px;
+      }
+      .controls-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 6px;
+        margin-bottom: 10px;
+      }
+      .ctrl-item {
+        padding: 6px 8px;
+        font-size: 11px;
+        line-height: 1.25;
+      }
+      .ctrl-item strong {
+        font-size: 10px;
+        margin-bottom: 2px;
+      }
+      .subtitle {
+        font-size: 12px;
+        margin: 4px auto 10px;
+        max-width: 560px;
+      }
+      .btn-primary {
+        min-height: 44px;
+        padding: 8px 24px;
+        font-size: 18px;
+      }
+      .best-line {
+        margin-top: 6px;
+        font-size: 11px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-root"></div>
+
+  <div id="ui-layer">
+    <!-- Top HUD -->
+    <div id="hud-top" class="hidden">
+      <div class="hud-group">
+        <div id="pill-vitals" class="hud-pill">
+          <div class="stat-block">
+            <div class="stat-label-row">
+              <span>Tissue HP</span>
+              <span id="hud-health-val" class="stat-value">100%</span>
+            </div>
+            <div class="bar-track"><div id="health-fill" class="bar-fill" style="width: 100%"></div></div>
+          </div>
+          <div class="stat-block">
+            <div class="stat-label-row">
+              <span>Stamina</span>
+              <span id="hud-stamina-val" class="stat-value">100</span>
+            </div>
+            <div class="bar-track"><div id="stamina-fill" class="bar-fill" style="width: 100%"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <div id="pill-metrics" class="hud-pill">
+          <div class="metric-chip">
+            <span class="label">Wave</span>
+            <span id="hud-wave" class="val">1</span>
+          </div>
+          <div class="metric-chip">
+            <span class="label">Bacteria</span>
+            <span id="hud-bacteria" class="val bacteria-val">0</span>
+          </div>
+          <div class="metric-chip">
+            <span class="label">Temp</span>
+            <span id="hud-temp" class="val">37.0°C</span>
+          </div>
+          <div class="metric-chip">
+            <span class="label">Score</span>
+            <span id="hud-score" class="val score-val">0</span>
+          </div>
+        </div>
+        <button id="btn-mute" class="icon-btn" title="Toggle Sound (M)" aria-label="Toggle Sound">
+          <svg id="icon-sound-on" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>
+          <svg id="icon-sound-off" class="hidden" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ff5c8a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>
+        </button>
+        <button id="btn-pause" class="icon-btn" title="Pause (P)" aria-label="Pause Game">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1.5"></rect><rect x="14" y="4" width="4" height="16" rx="1.5"></rect></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Center Event Banner -->
+    <div id="status-banner" class="wave">WAVE 1 — BREACH DETECTED</div>
+
+    <!-- Bottom HUD -->
+    <div id="hud-bottom" class="hidden">
+      <div id="zone-legend">
+        <span><i class="legend-dot" style="background:#ff9f43"></i>Left: Skin Cut Breach</span>
+        <span><i class="legend-dot" style="background:#a855f7"></i>Avoid Necrotic Pockets</span>
+        <span><i class="legend-dot" style="background:#ff3b6b"></i>Right: Protect Bloodstream</span>
+      </div>
+      <button id="btn-flare" aria-label="Trigger Cytokine Distress Flare">
+        <span style="display:inline-flex;align-items:center;gap:6px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>CYTOKINE FLARE</span>
+        <span id="flare-sub" class="sub">SPACE • 34 STAMINA</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div id="overlay-title" class="overlay-backdrop">
+    <div class="panel-card">
+      <div class="eyebrow">Innate Immune Defense Sim</div>
+      <h1 class="game-title">MACROPHAGE <span>PATROL</span></h1>
+      <p class="subtitle">
+        A skin cut has breached the living tissue! Intercept multiplying crimson bacteria before they reach the bloodstream.
+      </p>
+      <div class="controls-grid">
+        <div class="ctrl-item">
+          <strong id="ctrl-move-title">Steer Macrophage</strong>
+          <span id="ctrl-move-desc">WASD / Arrows or click &amp; drag across the tissue grid.</span>
+        </div>
+        <div class="ctrl-item">
+          <strong>Engulf Invaders</strong>
+          <span>Touch bacteria to phagocytose them before they divide exponentially.</span>
+        </div>
+        <div class="ctrl-item">
+          <strong id="ctrl-flare-title">Cytokine Flare</strong>
+          <span id="ctrl-flare-desc">Press SPACE or tap Flare to summon fast bloodstream reinforcements.</span>
+        </div>
+        <div class="ctrl-item">
+          <strong>Tissue Survival</strong>
+          <span>Avoid toxic necrotic pockets. Collect golden platelets between waves to heal.</span>
+        </div>
+      </div>
+      <div class="cta-row">
+        <button id="btn-start" class="btn-primary">DEPLOY SQUAD</button>
+      </div>
+      <div id="title-best" class="best-line hidden">Best Score: <span id="title-best-score">0</span> • Best Wave: <span id="title-best-wave">1</span></div>
+    </div>
+  </div>
+
+  <!-- Pause Overlay -->
+  <div id="overlay-pause" class="overlay-backdrop hidden">
+    <div class="panel-card" style="max-width: 400px;">
+      <div class="eyebrow">Patrol Paused</div>
+      <h2 class="game-title" style="font-size: 36px;">MISSION <span>PAUSED</span></h2>
+      <p class="subtitle">Take a breath, Commander. The immune squad awaits your orders.</p>
+      <div class="cta-row">
+        <button id="btn-resume" class="btn-primary">RESUME</button>
+        <button id="btn-pause-restart" class="btn-secondary">RESTART</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div id="overlay-gameover" class="overlay-backdrop hidden">
+    <div class="panel-card">
+      <div class="eyebrow" style="color:#ff8fa3; border-color:rgba(255,77,109,0.5); background:rgba(255,77,109,0.16);">Bloodstream Compromised</div>
+      <h2 class="game-title" style="font-size: 40px;">SEPSIS <span style="color:#ff4d6d">ALERT</span></h2>
+      <p class="subtitle">The bacterial surge overwhelmed tissue defenses. Ready another first-responder patrol!</p>
+      <div class="summary-stats">
+        <div class="summary-box">
+          <div class="k">Final Score</div>
+          <div id="over-score" class="v" style="color:#ffd166">0</div>
+        </div>
+        <div class="summary-box">
+          <div class="k">Wave Reached</div>
+          <div id="over-wave" class="v">1</div>
+        </div>
+        <div class="summary-box">
+          <div class="k">Engulfed</div>
+          <div id="over-engulfed" class="v" style="color:#38f2e6">0</div>
+        </div>
+      </div>
+      <div class="cta-row">
+        <button id="btn-restart" class="btn-primary">DEPLOY AGAIN</button>
+      </div>
+      <div id="over-best" class="best-line">Best Score: <span id="over-best-score">0</span> • Best Wave: <span id="over-best-wave">1</span></div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

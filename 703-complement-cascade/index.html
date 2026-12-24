@@ -1,0 +1,720 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Complement Cascade</title>
+  <style>
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #12060d;
+      --panel-bg: rgba(16, 8, 22, 0.84);
+      --panel-border: rgba(86, 225, 255, 0.32);
+      --cyan: #4ef2ff;
+      --gold: #ffbf47;
+      --emerald: #42f59b;
+      --crimson: #ff4d79;
+      --text-main: #f2f7ff;
+      --text-dim: #9db4c8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'ChakraPetch', system-ui, sans-serif;
+      touch-action: none;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Overlay root */
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    /* Top HUD Bar */
+    #hud-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.25s ease, visibility 0.25s ease;
+    }
+    #hud-top.visible {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-pill {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 6px 12px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+    }
+
+    .hud-label {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      font-weight: 700;
+    }
+
+    .hud-value {
+      font-size: 18px;
+      font-weight: 700;
+      line-height: 1;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+    }
+
+    .val-cyan { color: var(--cyan); }
+    .val-gold { color: var(--gold); }
+    .val-crimson { color: var(--crimson); }
+    .val-emerald { color: var(--emerald); }
+
+    .trickle-badge {
+      font-size: 11px;
+      color: var(--emerald);
+      background: rgba(66, 245, 155, 0.14);
+      border: 1px solid rgba(66, 245, 155, 0.35);
+      border-radius: 6px;
+      padding: 2px 6px;
+      font-weight: 700;
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      min-width: 40px;
+      min-height: 40px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 0 11px;
+      cursor: pointer;
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+    .icon-btn:hover {
+      border-color: var(--cyan);
+      background: rgba(30, 22, 46, 0.92);
+    }
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Boss & Wave Banner */
+    #banner-area {
+      position: absolute;
+      top: max(52px, calc(env(safe-area-inset-top) + 46px));
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      pointer-events: none;
+      width: min(520px, 90vw);
+    }
+
+    #boss-bar-wrap {
+      display: none;
+      width: 100%;
+      background: rgba(24, 6, 18, 0.9);
+      border: 1px solid rgba(255, 77, 121, 0.65);
+      border-radius: 10px;
+      padding: 7px 12px;
+      box-shadow: 0 6px 20px rgba(255, 30, 86, 0.28);
+    }
+    #boss-bar-wrap.visible {
+      display: block;
+    }
+    .boss-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      margin-bottom: 5px;
+      color: #ffd1dc;
+    }
+    .boss-tip {
+      color: var(--gold);
+      font-size: 11px;
+    }
+    .boss-track {
+      width: 100%;
+      height: 10px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 5px;
+      overflow: hidden;
+    }
+    #boss-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #ff3366, #ff9933);
+      transition: width 0.12s linear;
+    }
+
+    #toast-banner {
+      opacity: 0;
+      transform: translateY(-6px);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      background: rgba(12, 16, 28, 0.9);
+      border: 1px solid rgba(78, 242, 255, 0.55);
+      border-radius: 999px;
+      padding: 6px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #e6fbff;
+      text-align: center;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+    }
+    #toast-banner.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Bottom Action Dock */
+    #hud-bottom {
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.25s ease, visibility 0.25s ease;
+      flex-wrap: wrap;
+    }
+    #hud-bottom.visible {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .dock-bar {
+      pointer-events: auto;
+      display: flex;
+      align-items: stretch;
+      gap: 6px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 14px;
+      padding: 6px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
+    }
+
+    .tool-btn {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      min-width: 88px;
+      min-height: 52px;
+      padding: 6px 10px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1.5px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      color: var(--text-main);
+      font-family: inherit;
+      cursor: pointer;
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+    }
+    .tool-btn:hover {
+      background: rgba(255, 255, 255, 0.09);
+    }
+    .tool-btn:active {
+      transform: scale(0.96);
+    }
+    .tool-btn.active {
+      background: rgba(78, 242, 255, 0.16);
+      border-color: var(--cyan);
+      box-shadow: 0 0 14px rgba(78, 242, 255, 0.35);
+    }
+    .tool-btn.tool-mac.active {
+      background: rgba(255, 191, 71, 0.16);
+      border-color: var(--gold);
+      box-shadow: 0 0 14px rgba(255, 191, 71, 0.35);
+    }
+    .tool-btn.tool-snare.active {
+      background: rgba(66, 245, 155, 0.16);
+      border-color: var(--emerald);
+      box-shadow: 0 0 14px rgba(66, 245, 155, 0.35);
+    }
+    .tool-btn.tool-flip.active {
+      background: rgba(255, 77, 121, 0.2);
+      border-color: var(--crimson);
+      box-shadow: 0 0 14px rgba(255, 77, 121, 0.4);
+    }
+    .tool-btn.tool-flip.boss-pulse {
+      border-color: var(--gold);
+      animation: pulseBorder 1.1s infinite ease-in-out;
+    }
+    .tool-btn.cant-afford {
+      opacity: 0.5;
+    }
+
+    @keyframes pulseBorder {
+      0%, 100% { box-shadow: 0 0 6px rgba(255, 191, 71, 0.35); }
+      50% { box-shadow: 0 0 18px rgba(255, 191, 71, 0.85); }
+    }
+
+    .tool-title {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+    .tool-sub {
+      font-size: 11px;
+      color: var(--text-dim);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .tool-key {
+      position: absolute;
+      top: 3px;
+      left: 5px;
+      font-size: 9px;
+      color: rgba(255, 255, 255, 0.45);
+      font-weight: 700;
+    }
+
+    /* Overload Pulse Button */
+    #btn-overload {
+      min-width: 112px;
+      border-color: rgba(78, 242, 255, 0.35);
+      overflow: hidden;
+    }
+    #btn-overload.ready {
+      background: linear-gradient(135deg, rgba(78, 242, 255, 0.28), rgba(255, 191, 71, 0.25));
+      border-color: var(--cyan);
+      box-shadow: 0 0 18px rgba(78, 242, 255, 0.55);
+      animation: pulseBorder 1.2s infinite ease-in-out;
+    }
+    .overload-meter {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      height: 4px;
+      width: 0%;
+      background: linear-gradient(90deg, var(--cyan), var(--gold));
+      transition: width 0.15s linear;
+    }
+
+    .hint-strip {
+      pointer-events: none;
+      font-size: 12px;
+      color: rgba(220, 238, 255, 0.78);
+      text-align: center;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+      width: 100%;
+      margin-bottom: 2px;
+    }
+
+    /* Fullscreen Overlays (Title, Victory, Game Over) */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, rgba(16, 6, 18, 0.34), rgba(10, 3, 10, 0.68));
+      z-index: 20;
+      padding: 20px;
+      pointer-events: auto;
+    }
+    .modal-overlay.visible {
+      display: flex;
+    }
+
+    .modal-card {
+      width: min(520px, 94vw);
+      background: rgba(15, 8, 22, 0.92);
+      border: 1.5px solid rgba(78, 242, 255, 0.45);
+      border-radius: 18px;
+      padding: 26px 28px;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.72), 0 0 40px rgba(78, 242, 255, 0.12);
+      backdrop-filter: blur(12px);
+    }
+
+    .modal-eyebrow {
+      font-size: 12px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .modal-title {
+      font-size: clamp(28px, 5vw, 44px);
+      font-weight: 700;
+      line-height: 1.05;
+      letter-spacing: 0.03em;
+      background: linear-gradient(90deg, #ffffff, #7ef6ff, #ffd275);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 10px;
+    }
+
+    .modal-desc {
+      font-size: 15px;
+      line-height: 1.45;
+      color: #c8d9ea;
+      margin-bottom: 18px;
+    }
+
+    .legend-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 20px;
+      text-align: left;
+    }
+
+    .legend-item {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 12px;
+      line-height: 1.3;
+      color: #d6e4f0;
+    }
+    .legend-item strong {
+      display: block;
+      font-size: 13px;
+      margin-bottom: 2px;
+    }
+
+    .primary-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 48px;
+      padding: 12px 32px;
+      background: linear-gradient(135deg, #16c5e8, #2d7ff9);
+      border: 1.5px solid #9df7ff;
+      border-radius: 12px;
+      color: #06121c;
+      font-family: inherit;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 6px 24px rgba(22, 197, 232, 0.45);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+    .primary-btn:hover {
+      filter: brightness(1.1);
+    }
+    .primary-btn:active {
+      transform: scale(0.97);
+    }
+
+    .stats-row {
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+    .stat-box {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
+      padding: 8px 16px;
+      min-width: 110px;
+    }
+
+    /* Compact phone landscape adjustments */
+    @media (max-height: 460px), (max-width: 720px) {
+      #ui-root {
+        padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+      }
+      .hud-pill {
+        padding: 4px 8px;
+        gap: 5px;
+      }
+      .hud-value {
+        font-size: 15px;
+      }
+      #banner-area {
+        top: max(42px, calc(env(safe-area-inset-top) + 38px));
+      }
+      #toast-banner {
+        font-size: 11px;
+        padding: 3px 12px;
+      }
+      .tool-btn {
+        min-width: 68px;
+        min-height: 44px;
+        padding: 4px 6px;
+      }
+      .tool-title {
+        font-size: 11px;
+      }
+      .tool-sub {
+        font-size: 10px;
+      }
+      .tool-key {
+        display: none;
+      }
+      .hint-strip {
+        display: none;
+      }
+      .modal-overlay {
+        padding: 8px;
+      }
+      .modal-card {
+        width: min(560px, 94vw);
+        max-height: 94dvh;
+        overflow-y: auto;
+        padding: 12px 18px;
+      }
+      .modal-eyebrow {
+        font-size: 10px;
+        margin-bottom: 2px;
+      }
+      .modal-title {
+        font-size: 24px;
+        margin-bottom: 4px;
+      }
+      .modal-desc {
+        font-size: 12px;
+        line-height: 1.3;
+        margin-bottom: 10px;
+      }
+      .legend-grid {
+        gap: 6px;
+        margin-bottom: 10px;
+      }
+      .legend-item {
+        padding: 5px 8px;
+        font-size: 11px;
+      }
+      .legend-item strong {
+        font-size: 11px;
+        margin-bottom: 1px;
+      }
+      .primary-btn {
+        min-height: 40px;
+        padding: 8px 24px;
+        font-size: 15px;
+      }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-root">
+    <!-- Top HUD -->
+    <div id="hud-top">
+      <div class="hud-group">
+        <div class="hud-pill">
+          <span class="hud-label">Plasma C3</span>
+          <span id="hud-plasma" class="hud-value val-cyan">120</span>
+          <span id="hud-trickle" class="trickle-badge">+5/s</span>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-label">Wave</span>
+          <span id="hud-wave" class="hud-value val-gold">1 / 5</span>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-label">Tissue</span>
+          <span id="hud-lives" class="hud-value val-crimson">10</span>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <div class="hud-pill">
+          <span class="hud-label">Score</span>
+          <span id="hud-score" class="hud-value">0</span>
+        </div>
+        <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle Sound">SFX ON</button>
+        <button id="btn-pause" class="icon-btn" type="button" aria-label="Pause Game">PAUSE</button>
+      </div>
+    </div>
+
+    <!-- Center-Top Boss Bar & Toast -->
+    <div id="banner-area">
+      <div id="boss-bar-wrap">
+        <div class="boss-header">
+          <span id="boss-name">INVASIVE BIOFILM BOSS</span>
+          <span class="boss-tip">FLIP NEARBY NODES TO SIPHON!</span>
+        </div>
+        <div class="boss-track"><div id="boss-fill"></div></div>
+      </div>
+      <div id="toast-banner"></div>
+    </div>
+
+    <!-- Bottom Action Dock -->
+    <div id="hud-bottom">
+      <div id="control-hint" class="hint-strip">
+        Click hex socket to place • Drag between nodes to wire conduits • Tap node near Boss to Flip &amp; Siphon
+      </div>
+      <div class="dock-bar">
+        <button id="tool-c3b" class="tool-btn active" type="button" data-tool="c3b">
+          <span class="tool-key">1</span>
+          <span class="tool-title val-cyan">C3b Tag</span>
+          <span class="tool-sub">25 C3</span>
+        </button>
+        <button id="tool-mac" class="tool-btn tool-mac" type="button" data-tool="mac">
+          <span class="tool-key">2</span>
+          <span class="tool-title val-gold">MAC Ring</span>
+          <span class="tool-sub">40 C3</span>
+        </button>
+        <button id="tool-snare" class="tool-btn tool-snare" type="button" data-tool="snare">
+          <span class="tool-key">3</span>
+          <span class="tool-title val-emerald">Snare</span>
+          <span class="tool-sub">30 C3</span>
+        </button>
+        <button id="tool-flip" class="tool-btn tool-flip" type="button" data-tool="flip">
+          <span class="tool-key">F</span>
+          <span class="tool-title val-crimson">Flip Siphon</span>
+          <span class="tool-sub">Boss Feed</span>
+        </button>
+        <button id="btn-overload" class="tool-btn" type="button">
+          <span class="tool-key">SPACE</span>
+          <span class="tool-title val-cyan">Overload</span>
+          <span id="overload-label" class="tool-sub">0%</span>
+          <div id="overload-meter" class="overload-meter"></div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Modal -->
+  <div id="title-modal" class="modal-overlay visible">
+    <div class="modal-card">
+      <div class="modal-eyebrow">Molecular-Circuit Defense</div>
+      <h1 class="modal-title">COMPLEMENT CASCADE</h1>
+      <p class="modal-desc">
+        Wire self-assembling protein bombs across blood plasma. Tag slippery bacteria with C3b cascades, snap hexagonal MAC rings to pop invaders, and flip nodes to siphon invasive bosses.
+      </p>
+      <div class="legend-grid">
+        <div class="legend-item">
+          <strong class="val-cyan">C3b Emitter (25)</strong>
+          Chains opsonization tags to slow &amp; mark slippery bacteria.
+        </div>
+        <div class="legend-item">
+          <strong class="val-gold">MAC Ring (40)</strong>
+          Snaps hexagonal lysis rings onto tagged foes to pop them.
+        </div>
+        <div class="legend-item">
+          <strong class="val-emerald">Adhesive Snare (30)</strong>
+          Tethers fast-running bacilli in place with bio-filaments.
+        </div>
+        <div class="legend-item">
+          <strong class="val-crimson">Flip &amp; Overload</strong>
+          Flip nodes near Bosses to harvest C3; fire Overload Pulse on swarms.
+        </div>
+      </div>
+      <button id="btn-start" class="primary-btn" type="button">Launch Cascade</button>
+    </div>
+  </div>
+
+  <!-- End Modal (Victory / Game Over) -->
+  <div id="end-modal" class="modal-overlay">
+    <div class="modal-card">
+      <div id="end-eyebrow" class="modal-eyebrow">Bloodstream Status</div>
+      <h2 id="end-title" class="modal-title">STERILE CLEARANCE</h2>
+      <p id="end-desc" class="modal-desc"></p>
+      <div class="stats-row">
+        <div class="stat-box">
+          <div class="hud-label">Score</div>
+          <div id="end-score" class="hud-value val-cyan">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="hud-label">Pathogens Popped</div>
+          <div id="end-pops" class="hud-value val-gold">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="hud-label">Best Score</div>
+          <div id="end-best" class="hud-value val-emerald">0</div>
+        </div>
+      </div>
+      <button id="btn-restart" class="primary-btn" type="button">Run Again</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

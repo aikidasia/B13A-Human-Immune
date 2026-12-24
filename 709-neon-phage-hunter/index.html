@@ -1,0 +1,729 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Neon Phage Hunter</title>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #06091a;
+      --panel-bg: rgba(9, 14, 36, 0.84);
+      --panel-border: rgba(139, 92, 246, 0.45);
+      --violet: #a855f7;
+      --violet-bright: #d8b4fe;
+      --cyan: #22f2ff;
+      --magenta: #ff3df0;
+      --amber: #ffb82e;
+      --emerald: #34f5b5;
+      --danger: #ff4769;
+      --text-main: #eef4ff;
+      --text-dim: #9ab0d9;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', system-ui, sans-serif;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Full-viewport UI overlay */
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding:
+        calc(12px + var(--safe-top))
+        calc(16px + var(--safe-right))
+        calc(12px + var(--safe-bottom))
+        calc(16px + var(--safe-left));
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Top HUD Bar */
+    #hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-plate {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 6px 12px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .stat-block {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.1;
+    }
+
+    .stat-label {
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      font-weight: 700;
+    }
+
+    .stat-value {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-main);
+      text-shadow: 0 0 10px rgba(168, 85, 247, 0.45);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-value.cyan { color: var(--cyan); }
+    .stat-value.emerald { color: var(--emerald); }
+    .stat-value.amber { color: var(--amber); }
+
+    /* Healthy Flora Timer Plate */
+    .flora-plate {
+      min-width: 190px;
+      max-width: 280px;
+      flex: 1;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 4px;
+    }
+
+    .flora-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .flora-track {
+      width: 100%;
+      height: 10px;
+      background: rgba(15, 23, 52, 0.9);
+      border: 1px solid rgba(52, 245, 181, 0.35);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .flora-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #10b981, #34f5b5);
+      box-shadow: 0 0 12px rgba(52, 245, 181, 0.6);
+      transition: width 0.12s linear, background 0.25s ease;
+    }
+
+    .flora-fill.warning {
+      background: linear-gradient(90deg, #ff2e55, #ff8c42);
+      box-shadow: 0 0 14px rgba(255, 71, 105, 0.85);
+    }
+
+    /* Icon Buttons */
+    .icon-btn {
+      pointer-events: auto;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 6px 10px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--cyan);
+      background: rgba(20, 30, 68, 0.92);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Bottom Action Bar */
+    #hud-bottom {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      width: 100%;
+    }
+
+    .phage-selector {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 6px 8px;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+    }
+
+    .selector-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      padding: 0 4px;
+      line-height: 1.15;
+    }
+
+    .receptor-btn {
+      pointer-events: auto;
+      min-width: 72px;
+      min-height: 48px;
+      padding: 6px 10px;
+      border-radius: 9px;
+      border: 2px solid rgba(255, 255, 255, 0.16);
+      background: rgba(14, 21, 50, 0.85);
+      color: var(--text-main);
+      font-family: inherit;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      transition: transform 0.1s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .receptor-btn:active {
+      transform: scale(0.94);
+    }
+
+    .receptor-btn .shape-icon {
+      font-size: 18px;
+      line-height: 1;
+    }
+
+    .receptor-btn .shape-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    .receptor-btn[data-type="triangle"] .shape-icon { color: var(--cyan); }
+    .receptor-btn[data-type="square"] .shape-icon { color: var(--magenta); }
+    .receptor-btn[data-type="hexagon"] .shape-icon { color: var(--amber); }
+
+    .receptor-btn.active[data-type="triangle"] {
+      border-color: var(--cyan);
+      background: rgba(34, 242, 255, 0.16);
+      box-shadow: 0 0 14px rgba(34, 242, 255, 0.45);
+    }
+    .receptor-btn.active[data-type="square"] {
+      border-color: var(--magenta);
+      background: rgba(255, 61, 240, 0.16);
+      box-shadow: 0 0 14px rgba(255, 61, 240, 0.45);
+    }
+    .receptor-btn.active[data-type="hexagon"] {
+      border-color: var(--amber);
+      background: rgba(255, 184, 46, 0.16);
+      box-shadow: 0 0 14px rgba(255, 184, 46, 0.45);
+    }
+
+    /* Control hint pill */
+    #control-hint {
+      background: rgba(9, 14, 36, 0.72);
+      border: 1px solid rgba(168, 85, 247, 0.28);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 12px;
+      color: var(--text-dim);
+      letter-spacing: 0.03em;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    /* Antibiotic Pulse Button */
+    #btn-antibiotic {
+      pointer-events: auto;
+      min-width: 170px;
+      min-height: 52px;
+      padding: 8px 16px;
+      border-radius: 12px;
+      border: 2px solid rgba(255, 184, 46, 0.4);
+      background: rgba(20, 18, 36, 0.9);
+      color: var(--text-dim);
+      font-family: inherit;
+      cursor: not-allowed;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.12s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    #btn-antibiotic.ready {
+      cursor: pointer;
+      border-color: var(--amber);
+      color: #fff8e6;
+      background: linear-gradient(135deg, rgba(255, 184, 46, 0.28), rgba(34, 242, 255, 0.22));
+      box-shadow: 0 0 20px rgba(255, 184, 46, 0.55);
+      animation: pulseGlow 1.5s infinite ease-in-out;
+    }
+
+    #btn-antibiotic.ready:active {
+      transform: scale(0.95);
+    }
+
+    .ab-label {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      z-index: 1;
+    }
+
+    .ab-bar {
+      width: 100%;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 4px;
+      overflow: hidden;
+      z-index: 1;
+    }
+
+    .ab-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--amber), var(--cyan));
+      transition: width 0.15s ease;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 14px rgba(255, 184, 46, 0.45); }
+      50% { box-shadow: 0 0 26px rgba(255, 184, 46, 0.85); }
+    }
+
+    /* Fullscreen Modal Overlays (Title, Round Clear, Game Over) */
+    .overlay-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: radial-gradient(circle at center, rgba(10, 14, 38, 0.52), rgba(4, 7, 20, 0.82));
+      pointer-events: auto;
+    }
+
+    .overlay-card {
+      width: min(560px, 94vw);
+      background: linear-gradient(165deg, rgba(13, 19, 48, 0.94), rgba(8, 11, 30, 0.96));
+      border: 1.5px solid rgba(168, 85, 247, 0.58);
+      border-radius: 18px;
+      padding: 24px 26px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.65), 0 0 36px rgba(168, 85, 247, 0.2);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 14px;
+    }
+
+    .title-kicker {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--cyan);
+    }
+
+    .title-main {
+      font-size: clamp(30px, 5vw, 46px);
+      font-weight: 700;
+      line-height: 1.05;
+      letter-spacing: 0.04em;
+      background: linear-gradient(90deg, #e9d5ff, #a855f7 45%, #22f2ff);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      filter: drop-shadow(0 2px 12px rgba(168, 85, 247, 0.45));
+    }
+
+    .subtitle {
+      font-size: 14px;
+      color: var(--text-dim);
+      line-height: 1.4;
+      max-width: 460px;
+    }
+
+    .how-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      width: 100%;
+      margin-top: 2px;
+    }
+
+    .how-item {
+      background: rgba(18, 27, 64, 0.72);
+      border: 1px solid rgba(168, 85, 247, 0.28);
+      border-radius: 10px;
+      padding: 10px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .how-icon {
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .how-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-main);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .how-desc {
+      font-size: 11px;
+      color: var(--text-dim);
+      line-height: 1.3;
+    }
+
+    .primary-btn {
+      pointer-events: auto;
+      min-width: 180px;
+      min-height: 48px;
+      padding: 12px 28px;
+      border-radius: 12px;
+      border: 2px solid var(--cyan);
+      background: linear-gradient(135deg, rgba(168, 85, 247, 0.88), rgba(34, 242, 255, 0.72));
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 0 24px rgba(34, 242, 255, 0.4);
+      transition: transform 0.1s ease, box-shadow 0.15s ease;
+    }
+
+    .primary-btn:hover {
+      box-shadow: 0 0 32px rgba(34, 242, 255, 0.7);
+      transform: translateY(-1px);
+    }
+
+    .primary-btn:active {
+      transform: scale(0.96);
+    }
+
+    .primary-btn:disabled {
+      opacity: 0.5;
+      cursor: wait;
+    }
+
+    .summary-stats {
+      display: flex;
+      justify-content: center;
+      gap: 14px;
+      width: 100%;
+      flex-wrap: wrap;
+    }
+
+    .summary-pill {
+      background: rgba(18, 27, 64, 0.8);
+      border: 1px solid rgba(34, 242, 255, 0.3);
+      border-radius: 10px;
+      padding: 8px 14px;
+      min-width: 110px;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .secondary-btn {
+      pointer-events: auto;
+      min-width: 130px;
+      min-height: 48px;
+      padding: 10px 20px;
+      border-radius: 12px;
+      border: 1.5px solid var(--panel-border);
+      background: rgba(16, 24, 56, 0.9);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    /* Compact phone landscape adjustments */
+    @media (max-height: 480px) {
+      #ui-layer {
+        padding:
+          calc(6px + var(--safe-top))
+          calc(10px + var(--safe-right))
+          calc(6px + var(--safe-bottom))
+          calc(10px + var(--safe-left));
+      }
+      .hud-plate { padding: 4px 9px; gap: 8px; }
+      .stat-value { font-size: 15px; }
+      .flora-plate { min-width: 150px; }
+      #control-hint { display: none; }
+      .receptor-btn { min-width: 58px; min-height: 44px; padding: 4px 8px; }
+      .selector-title { display: none; }
+      #btn-antibiotic { min-width: 140px; min-height: 44px; padding: 5px 10px; }
+      .overlay-card { padding: 14px 18px; gap: 8px; }
+      .how-grid { gap: 6px; }
+      .how-item { padding: 6px; }
+      .how-desc { display: none; }
+    }
+
+    @media (max-width: 680px) {
+      .how-grid { grid-template-columns: 1fr; }
+      #control-hint { display: none; }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Gameplay HUD -->
+  <div id="ui-layer" class="hidden">
+    <div id="hud-top">
+      <div class="hud-group">
+        <div class="hud-plate">
+          <div class="stat-block">
+            <span class="stat-label">Round</span>
+            <span class="stat-value cyan" id="hud-round">1 / 5</span>
+          </div>
+          <div class="stat-block">
+            <span class="stat-label">Superbugs</span>
+            <span class="stat-value amber" id="hud-bugs">3</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-plate flora-plate">
+        <div class="flora-header">
+          <span class="stat-label">Healthy Flora Stability</span>
+          <span class="stat-value emerald" id="hud-timer" style="font-size:15px;">45.0s</span>
+        </div>
+        <div class="flora-track">
+          <div class="flora-fill" id="hud-flora-bar"></div>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <div class="hud-plate">
+          <div class="stat-block">
+            <span class="stat-label">Score</span>
+            <span class="stat-value" id="hud-score">0</span>
+          </div>
+        </div>
+        <button class="icon-btn" id="btn-mute" title="Toggle Audio" aria-label="Toggle Audio">SFX</button>
+        <button class="icon-btn" id="btn-restart-hud" title="Restart Round" aria-label="Restart Round">↻</button>
+      </div>
+    </div>
+
+    <div id="hud-bottom">
+      <div class="phage-selector" role="group" aria-label="Phage Tail-Fiber Lock">
+        <span class="selector-title">Tail-Fiber<br>Lock</span>
+        <button class="receptor-btn active" data-type="triangle" id="btn-rec-triangle">
+          <span class="shape-icon">▲</span>
+          <span class="shape-label">1 · Tri</span>
+        </button>
+        <button class="receptor-btn" data-type="square" id="btn-rec-square">
+          <span class="shape-icon">■</span>
+          <span class="shape-label">2 · Sqr</span>
+        </button>
+        <button class="receptor-btn" data-type="hexagon" id="btn-rec-hexagon">
+          <span class="shape-icon">⬢</span>
+          <span class="shape-label">3 · Hex</span>
+        </button>
+      </div>
+
+      <div id="control-hint">Drag anywhere to aim &amp; launch · 1/2/3 Lock · F Antibiotic Pulse</div>
+
+      <button id="btn-antibiotic" disabled>
+        <span class="ab-label" id="ab-btn-text">⚡ Antibiotic 0%</span>
+        <div class="ab-bar"><div class="ab-fill" id="ab-fill"></div></div>
+      </button>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div id="title-overlay" class="overlay-backdrop">
+    <div class="overlay-card">
+      <div class="title-kicker">Precision Viral Therapy</div>
+      <h1 class="title-main">NEON PHAGE HUNTER</h1>
+      <p class="subtitle">
+        Deploy spider-like bacteriophages across bloodstream currents to shatter superbugs while leaving healthy gut flora untouched.
+      </p>
+      <div class="how-grid">
+        <div class="how-item">
+          <div class="how-icon" style="color:var(--cyan);">▲ ■ ⬢</div>
+          <div class="how-title">Match Receptors</div>
+          <div class="how-desc">Pick the matching tail-fiber lock (1/2/3) to dock &amp; inject phage DNA.</div>
+        </div>
+        <div class="how-item">
+          <div class="how-icon" style="color:var(--violet-bright);">≋ ⟳</div>
+          <div class="how-title">Ride Currents</div>
+          <div class="how-desc">Drag to aim through flow streams &amp; bounce harmlessly off healthy cells.</div>
+        </div>
+        <div class="how-item">
+          <div class="how-icon" style="color:var(--amber);">⚡</div>
+          <div class="how-title">Trade-Off Pulse</div>
+          <div class="how-desc">Bugs that evolve phage resistance lose antibiotic armor—sweep them with Pulse!</div>
+        </div>
+      </div>
+      <div class="stat-label" id="title-highscore">Best Score: 0</div>
+      <button id="btn-play" class="primary-btn" disabled>Loading...</button>
+    </div>
+  </div>
+
+  <!-- Round Clear / Victory Overlay -->
+  <div id="round-overlay" class="overlay-backdrop hidden">
+    <div class="overlay-card">
+      <div class="title-kicker" id="round-kicker">Sector Sterilized</div>
+      <h2 class="title-main" id="round-title" style="font-size:clamp(26px,4vw,38px);">ROUND 1 CLEARED</h2>
+      <p class="subtitle" id="round-desc">All target superbugs neutralized while healthy flora remained intact.</p>
+      <div class="summary-stats">
+        <div class="summary-pill">
+          <div class="stat-label">Speed Bonus</div>
+          <div class="stat-value emerald" id="round-bonus">+0</div>
+        </div>
+        <div class="summary-pill">
+          <div class="stat-label">Total Score</div>
+          <div class="stat-value cyan" id="round-score">0</div>
+        </div>
+        <div class="summary-pill">
+          <div class="stat-label">Best Score</div>
+          <div class="stat-value amber" id="round-best">0</div>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button id="btn-next-round" class="primary-btn">Next Round</button>
+        <button id="btn-replay-round" class="secondary-btn">Replay</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div id="gameover-overlay" class="overlay-backdrop hidden">
+    <div class="overlay-card" style="border-color: rgba(255, 71, 105, 0.65);">
+      <div class="title-kicker" style="color:var(--danger);">Microbiome Alert</div>
+      <h2 class="title-main" style="font-size:clamp(26px,4vw,38px); background: linear-gradient(90deg, #ff8da1, #ff4769); -webkit-background-clip: text; background-clip: text;">FLORA DEPLETED</h2>
+      <p class="subtitle">Superbugs overwhelmed the sector before cleanup completed. Adjust your trajectory and receptor locks!</p>
+      <div class="summary-stats">
+        <div class="summary-pill">
+          <div class="stat-label">Round Reached</div>
+          <div class="stat-value cyan" id="go-round">1</div>
+        </div>
+        <div class="summary-pill">
+          <div class="stat-label">Final Score</div>
+          <div class="stat-value" id="go-score">0</div>
+        </div>
+        <div class="summary-pill">
+          <div class="stat-label">Best Score</div>
+          <div class="stat-value amber" id="go-best">0</div>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button id="btn-retry" class="primary-btn">Try Again</button>
+        <button id="btn-title" class="secondary-btn">Title</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

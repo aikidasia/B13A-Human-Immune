@@ -1,0 +1,689 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Antibody Artillery</title>
+  <style>
+    @font-face {
+      font-family: 'LilitaOne';
+      src: url('assets/fonts/LilitaOne-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #07192c;
+      font-family: 'ChakraPetch', system-ui, sans-serif;
+      color: #ecfeff;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Overlay root */
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    }
+
+    /* HUD Bar */
+    #hud-top {
+      display: none;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+    }
+
+    #hud-top.visible {
+      display: flex;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-pill {
+      background: rgba(6, 24, 44, 0.82);
+      border: 2px solid rgba(56, 232, 255, 0.45);
+      border-radius: 14px;
+      padding: 6px 12px;
+      box-shadow: 0 4px 14px rgba(0, 10, 24, 0.45), inset 0 1px 0 rgba(160, 248, 255, 0.25);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hud-label {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #7ee8fa;
+      line-height: 1;
+    }
+
+    .hud-value {
+      font-family: 'LilitaOne', 'ChakraPetch', sans-serif;
+      font-size: 20px;
+      color: #ffffff;
+      line-height: 1;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.65);
+    }
+
+    .hud-combo {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.9), rgba(6, 182, 212, 0.92));
+      border-color: #a7f3d0;
+      transition: transform 0.14s ease-out;
+    }
+
+    .hud-combo.hidden {
+      display: none;
+    }
+
+    .hud-combo.pop {
+      transform: scale(1.16);
+    }
+
+    .hud-combo .hud-value {
+      color: #fef08a;
+    }
+
+    /* Host Integrity Bar */
+    .integrity-pill {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 4px;
+      min-width: 175px;
+      max-width: 240px;
+    }
+
+    .integrity-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .integrity-track {
+      width: 100%;
+      height: 10px;
+      background: rgba(15, 35, 58, 0.95);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+
+    .integrity-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #fb7185, #34d399);
+      transition: width 0.2s ease-out, background 0.25s ease;
+    }
+
+    .integrity-fill.low {
+      background: linear-gradient(90deg, #ef4444, #f97316);
+    }
+
+    .hud-icon-btn {
+      pointer-events: auto;
+      min-width: 44px;
+      min-height: 44px;
+      border-radius: 12px;
+      border: 2px solid rgba(56, 232, 255, 0.5);
+      background: rgba(6, 24, 44, 0.85);
+      color: #e0faff;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 10px;
+      box-shadow: 0 4px 12px rgba(0, 10, 24, 0.45);
+      transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .hud-icon-btn:hover,
+    .hud-icon-btn:focus-visible {
+      background: rgba(14, 52, 86, 0.95);
+      border-color: #67f3ff;
+      outline: none;
+    }
+
+    .hud-icon-btn:active {
+      transform: scale(0.94);
+    }
+
+    /* Bottom HUD row */
+    #hud-bottom {
+      display: none;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      width: 100%;
+    }
+
+    #hud-bottom.visible {
+      display: flex;
+    }
+
+    #control-hint {
+      background: rgba(6, 24, 44, 0.76);
+      border: 1px solid rgba(56, 232, 255, 0.35);
+      border-radius: 10px;
+      padding: 6px 12px;
+      font-size: 13px;
+      color: #bae6fd;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+      transition: opacity 0.6s ease;
+    }
+
+    #control-hint.faded {
+      opacity: 0.45;
+    }
+
+    #btn-special {
+      pointer-events: auto;
+      margin-left: auto;
+      min-height: 50px;
+      min-width: 168px;
+      padding: 8px 16px;
+      border-radius: 16px;
+      border: 2px solid #38e8ff;
+      background: linear-gradient(135deg, #0ea5e9 0%, #06b6d4 50%, #10b981 100%);
+      color: #031525;
+      font-family: 'LilitaOne', 'ChakraPetch', sans-serif;
+      font-size: 17px;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      box-shadow: 0 0 20px rgba(34, 245, 255, 0.45), 0 4px 12px rgba(0, 0, 0, 0.45);
+      transition: transform 0.12s ease, opacity 0.2s ease, filter 0.2s ease;
+    }
+
+    #btn-special.ready {
+      animation: specialPulse 1.6s ease-in-out infinite;
+    }
+
+    #btn-special:disabled {
+      opacity: 0.46;
+      filter: grayscale(0.55);
+      cursor: not-allowed;
+      animation: none;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+    }
+
+    #btn-special:not(:disabled):active {
+      transform: scale(0.95);
+    }
+
+    .special-sub {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 11px;
+      color: #022c22;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .ammo-pips {
+      display: inline-flex;
+      gap: 4px;
+    }
+
+    .ammo-pip {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: rgba(2, 24, 38, 0.35);
+      border: 1.5px solid #042f2e;
+    }
+
+    .ammo-pip.filled {
+      background: #fef08a;
+      box-shadow: 0 0 6px #fef08a;
+    }
+
+    @keyframes specialPulse {
+      0%, 100% { box-shadow: 0 0 18px rgba(34, 245, 255, 0.5), 0 4px 12px rgba(0, 0, 0, 0.45); }
+      50% { box-shadow: 0 0 30px rgba(254, 240, 138, 0.85), 0 4px 16px rgba(0, 0, 0, 0.5); }
+    }
+
+    /* Wave Banner */
+    #wave-banner {
+      position: fixed;
+      top: 84px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 22;
+      background: rgba(6, 26, 48, 0.88);
+      border: 2px solid #22f5ff;
+      border-radius: 16px;
+      padding: 8px 22px;
+      text-align: center;
+      box-shadow: 0 6px 24px rgba(0, 16, 36, 0.6);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    #wave-banner.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    #wave-banner-title {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 26px;
+      color: #67f3ff;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+      line-height: 1.1;
+    }
+
+    #wave-banner-sub {
+      font-size: 13px;
+      color: #e0f2fe;
+      margin-top: 2px;
+    }
+
+    /* Center Modals (Title, Pause, Game Over) */
+    .overlay-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      pointer-events: auto;
+      background: radial-gradient(circle at center, rgba(6, 24, 46, 0.48), rgba(3, 14, 28, 0.78));
+    }
+
+    .overlay-backdrop.visible {
+      display: flex;
+    }
+
+    .panel {
+      width: min(560px, 94vw);
+      background: rgba(7, 27, 48, 0.9);
+      border: 2.5px solid rgba(56, 232, 255, 0.65);
+      border-radius: 22px;
+      padding: 22px 24px;
+      text-align: center;
+      box-shadow: 0 18px 48px rgba(0, 8, 20, 0.72), inset 0 1px 0 rgba(160, 248, 255, 0.3);
+      backdrop-filter: blur(6px);
+    }
+
+    .game-title {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: clamp(32px, 5.5vw, 50px);
+      line-height: 1.02;
+      margin: 0 0 6px;
+      background: linear-gradient(180deg, #ffffff 0%, #67f3ff 60%, #22d3ee 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      filter: drop-shadow(0 3px 6px rgba(0, 12, 28, 0.85));
+      letter-spacing: 0.02em;
+    }
+
+    .game-subtitle {
+      font-size: 14px;
+      color: #bae6fd;
+      margin: 0 0 16px;
+      line-height: 1.35;
+    }
+
+    .legend-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 18px;
+      text-align: left;
+    }
+
+    .legend-card {
+      background: rgba(11, 39, 68, 0.78);
+      border: 1.5px solid rgba(56, 232, 255, 0.3);
+      border-radius: 12px;
+      padding: 8px 10px;
+    }
+
+    .legend-card strong {
+      display: block;
+      font-size: 13px;
+      color: #67f3ff;
+      margin-bottom: 3px;
+    }
+
+    .legend-card span {
+      display: block;
+      font-size: 12px;
+      color: #dbeafe;
+      line-height: 1.3;
+    }
+
+    .best-badge {
+      display: inline-block;
+      margin-bottom: 14px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(250, 204, 21, 0.18);
+      border: 1.5px solid rgba(250, 204, 21, 0.55);
+      color: #fef08a;
+      font-size: 13px;
+    }
+
+    .best-badge.hidden {
+      display: none;
+    }
+
+    .cta-row {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .btn-primary {
+      min-height: 48px;
+      min-width: 190px;
+      padding: 12px 26px;
+      border-radius: 14px;
+      border: 2px solid #a5f3fc;
+      background: linear-gradient(135deg, #06b6d4 0%, #22d3ee 55%, #34d399 100%);
+      color: #031525;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 22px;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      box-shadow: 0 0 24px rgba(34, 245, 255, 0.45), 0 6px 16px rgba(0, 0, 0, 0.45);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .btn-primary:hover,
+    .btn-primary:focus-visible {
+      filter: brightness(1.08);
+      outline: none;
+    }
+
+    .btn-primary:active {
+      transform: scale(0.96);
+    }
+
+    .btn-secondary {
+      min-height: 48px;
+      min-width: 140px;
+      padding: 10px 20px;
+      border-radius: 14px;
+      border: 2px solid rgba(103, 243, 255, 0.5);
+      background: rgba(12, 42, 74, 0.85);
+      color: #e0faff;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 18px;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .btn-secondary:hover,
+    .btn-secondary:focus-visible {
+      background: rgba(18, 58, 98, 0.95);
+      outline: none;
+    }
+
+    .btn-secondary:active {
+      transform: scale(0.96);
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin: 14px 0 18px;
+    }
+
+    .stat-box {
+      background: rgba(11, 39, 68, 0.82);
+      border: 1.5px solid rgba(56, 232, 255, 0.3);
+      border-radius: 12px;
+      padding: 8px 10px;
+    }
+
+    .stat-box .hud-label {
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    .stat-box .hud-value {
+      font-size: 22px;
+    }
+
+    /* Compact phone landscape / narrow screens */
+    @media (max-width: 900px), (max-height: 450px) {
+      #ui-root {
+        padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(54px, env(safe-area-inset-left));
+      }
+      .hud-pill {
+        padding: 4px 9px;
+        border-radius: 11px;
+        gap: 6px;
+      }
+      .hud-value {
+        font-size: 16px;
+      }
+      .integrity-pill {
+        min-width: 132px;
+      }
+      .panel {
+        padding: 14px 16px;
+        max-height: 92dvh;
+        overflow-y: auto;
+      }
+      .legend-grid {
+        grid-template-columns: 1fr;
+        gap: 6px;
+        margin-bottom: 12px;
+      }
+      .legend-card {
+        padding: 6px 8px;
+      }
+      .game-subtitle {
+        font-size: 13px;
+        margin-bottom: 10px;
+      }
+      #btn-special {
+        min-height: 44px;
+        min-width: 144px;
+        font-size: 15px;
+        padding: 6px 12px;
+      }
+      #control-hint {
+        display: none;
+      }
+      #wave-banner {
+        top: 62px;
+        padding: 6px 14px;
+      }
+      #wave-banner-title {
+        font-size: 20px;
+      }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-root">
+    <div id="hud-top">
+      <div class="hud-group">
+        <div class="hud-pill">
+          <span class="hud-label">Wave</span>
+          <span class="hud-value" id="hud-wave">1</span>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-label">Score</span>
+          <span class="hud-value" id="hud-score">0</span>
+        </div>
+        <div class="hud-pill hud-combo hidden" id="hud-combo-pill">
+          <span class="hud-label">Combo</span>
+          <span class="hud-value" id="hud-combo">x2</span>
+        </div>
+      </div>
+
+      <div class="hud-pill integrity-pill">
+        <div class="integrity-header">
+          <span class="hud-label">Host Integrity</span>
+          <span class="hud-value" id="hud-integrity-val" style="font-size:15px;">100%</span>
+        </div>
+        <div class="integrity-track">
+          <div class="integrity-fill" id="hud-integrity-fill"></div>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <button class="hud-icon-btn" id="btn-mute" type="button" aria-label="Toggle Audio">SFX ON</button>
+        <button class="hud-icon-btn" id="btn-pause" type="button" aria-label="Pause Game">II</button>
+      </div>
+    </div>
+
+    <div id="hud-bottom">
+      <div id="control-hint">Aim &amp; Click to Fire • Space / Right-Click: Plasma Wave</div>
+      <button id="btn-special" type="button">
+        <span>PLASMA WAVE</span>
+        <span class="special-sub">
+          <span class="ammo-pips" id="special-pips">
+            <span class="ammo-pip filled"></span>
+            <span class="ammo-pip"></span>
+            <span class="ammo-pip"></span>
+          </span>
+          <span id="special-key-hint">SPACE</span>
+        </span>
+      </button>
+    </div>
+  </div>
+
+  <div id="wave-banner">
+    <div id="wave-banner-title">WAVE 1</div>
+    <div id="wave-banner-sub">Coat Viruses • Glue Bacteria into Giant Clumps!</div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div class="overlay-backdrop visible" id="overlay-title">
+    <div class="panel">
+      <h1 class="game-title">ANTIBODY ARTILLERY</h1>
+      <p class="game-subtitle">Command the Plasma-Cell Launcher! Arc glowing Y-shaped antibodies to coat viruses and glue bacteria into Macrophage shockwave clumps.</p>
+      <div class="legend-grid">
+        <div class="legend-card">
+          <strong>Coat Viruses</strong>
+          <span>Neutralize viral spikes before they dock with healthy host cells.</span>
+        </div>
+        <div class="legend-card">
+          <strong>Agglutination</strong>
+          <span>Glue 3+ bacteria together — Macrophages trigger Shockwaves &amp; refill Plasma Wave!</span>
+        </div>
+        <div class="legend-card">
+          <strong>Bank Shots</strong>
+          <span>Bounce off vessel walls to bypass cellular waste and mutated shields.</span>
+        </div>
+      </div>
+      <div class="best-badge hidden" id="title-best-badge">BEST SCORE: 0</div>
+      <div class="cta-row">
+        <button class="btn-primary" id="btn-start" type="button">LAUNCH BATTLE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause Overlay -->
+  <div class="overlay-backdrop" id="overlay-pause">
+    <div class="panel" style="max-width:380px;">
+      <h2 class="game-title" style="font-size:36px;">PAUSED</h2>
+      <p class="game-subtitle">Immune defenses standing by.</p>
+      <div class="cta-row">
+        <button class="btn-primary" id="btn-resume" type="button">RESUME</button>
+        <button class="btn-secondary" id="btn-restart-pause" type="button">RESTART</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div class="overlay-backdrop" id="overlay-gameover">
+    <div class="panel" style="max-width:440px;">
+      <h2 class="game-title" style="font-size:38px;">HOST BREACHED</h2>
+      <p class="game-subtitle" id="gameover-sub">Viral spikes overwhelmed the host cells.</p>
+      <div class="best-badge hidden" id="gameover-record-badge">NEW HIGH SCORE!</div>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <span class="hud-label">Final Score</span>
+          <span class="hud-value" id="go-score">0</span>
+        </div>
+        <div class="stat-box">
+          <span class="hud-label">Best Score</span>
+          <span class="hud-value" id="go-best">0</span>
+        </div>
+        <div class="stat-box">
+          <span class="hud-label">Wave Reached</span>
+          <span class="hud-value" id="go-wave">1</span>
+        </div>
+        <div class="stat-box">
+          <span class="hud-label">Shockwaves</span>
+          <span class="hud-value" id="go-shockwaves">0</span>
+        </div>
+      </div>
+      <div class="cta-row">
+        <button class="btn-primary" id="btn-retry" type="button">RETRY BATTLE</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

@@ -1,0 +1,941 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Plasmid Panic</title>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #050a12;
+      --panel-bg: rgba(9, 17, 30, 0.84);
+      --panel-border: rgba(56, 189, 248, 0.28);
+      --text-main: #e6f4ff;
+      --text-muted: #8ab4d0;
+      --cyan: #22e5b8;
+      --sky: #38bdf8;
+      --amber: #ffb020;
+      --magenta: #ff2e93;
+      --violet: #a855f7;
+      --danger: #ff4d6d;
+      --emerald: #34d399;
+      --font-ui: 'Chakra Petch', system-ui, sans-serif;
+      --font-mono: 'Space Mono', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+    }
+
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      display: block;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    #hud-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    #hud-layer.hidden {
+      display: none !important;
+    }
+
+    .hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: nowrap;
+    }
+
+    .hud-card {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+    }
+
+    .vitals-group {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      margin-left: 40px; /* Keep clear of host top-left button on mobile/preview */
+    }
+
+    .meter-block {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 122px;
+    }
+
+    .meter-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .meter-val {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: var(--text-main);
+    }
+
+    .meter-track {
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      overflow: hidden;
+    }
+
+    .meter-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.12s linear, background-color 0.2s ease;
+    }
+
+    .meter-fill.health {
+      background: linear-gradient(90deg, #10b981, #22e5b8);
+      box-shadow: 0 0 10px rgba(34, 229, 184, 0.55);
+    }
+
+    .meter-fill.health.low {
+      background: linear-gradient(90deg, #e11d48, #ff4d6d);
+      box-shadow: 0 0 12px rgba(255, 77, 109, 0.7);
+    }
+
+    .meter-fill.resist {
+      background: linear-gradient(90deg, #ffb020, #ff2e93);
+      box-shadow: 0 0 10px rgba(255, 46, 147, 0.45);
+    }
+
+    .credits-pill {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      padding-left: 8px;
+      border-left: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .credits-label {
+      font-size: 11px;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .credits-val {
+      font-family: var(--font-mono);
+      font-size: 16px;
+      color: var(--cyan);
+      text-shadow: 0 0 8px rgba(34, 229, 184, 0.45);
+    }
+
+    .center-status {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      flex: 0 1 auto;
+    }
+
+    .round-bar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 7px 14px;
+    }
+
+    .round-tag {
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: 0.08em;
+      color: var(--sky);
+      text-transform: uppercase;
+    }
+
+    .timer-tag {
+      font-family: var(--font-mono);
+      font-size: 15px;
+      color: var(--text-main);
+    }
+
+    .env-chip {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      background: rgba(56, 189, 248, 0.14);
+      color: #bae6fd;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .env-chip.nutrient {
+      border-color: rgba(163, 230, 53, 0.65);
+      background: rgba(132, 204, 22, 0.22);
+      color: #d9f99d;
+    }
+
+    .env-chip.cold {
+      border-color: rgba(56, 189, 248, 0.75);
+      background: rgba(14, 165, 233, 0.24);
+      color: #e0f2fe;
+    }
+
+    .alert-banner {
+      min-height: 24px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      text-align: center;
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      background: rgba(9, 17, 30, 0.88);
+      border: 1px solid transparent;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+      max-width: 440px;
+    }
+
+    .alert-banner.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .alert-banner.danger {
+      border-color: rgba(255, 77, 109, 0.8);
+      background: rgba(136, 19, 55, 0.82);
+      color: #ffe4e6;
+      box-shadow: 0 0 16px rgba(255, 77, 109, 0.45);
+    }
+
+    .alert-banner.synergy {
+      border-color: rgba(34, 229, 184, 0.75);
+      background: rgba(6, 78, 59, 0.84);
+      color: #ccfbf1;
+      box-shadow: 0 0 16px rgba(34, 229, 184, 0.4);
+    }
+
+    .alert-banner.info {
+      border-color: rgba(56, 189, 248, 0.7);
+      background: rgba(12, 74, 110, 0.82);
+      color: #e0f2fe;
+    }
+
+    .right-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .score-box {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      padding: 6px 12px;
+    }
+
+    .score-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--text-muted);
+    }
+
+    .score-val {
+      font-family: var(--font-mono);
+      font-size: 16px;
+      color: #ffffff;
+    }
+
+    .icon-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      border: 1px solid var(--panel-border);
+      background: var(--panel-bg);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      font-weight: 700;
+      font-size: 15px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.1s ease, border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--sky);
+      background: rgba(18, 34, 58, 0.95);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.94);
+    }
+
+    .hud-bottom {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .tip-strip {
+      font-size: 12px;
+      color: var(--text-muted);
+      background: rgba(6, 12, 22, 0.75);
+      border: 1px solid rgba(56, 189, 248, 0.18);
+      padding: 3px 12px;
+      border-radius: 999px;
+      text-align: center;
+      letter-spacing: 0.03em;
+    }
+
+    .dock {
+      pointer-events: auto;
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+      gap: 8px;
+      padding: 8px 10px;
+      flex-wrap: wrap;
+    }
+
+    .tool-btn {
+      position: relative;
+      min-width: 118px;
+      min-height: 54px;
+      padding: 7px 11px;
+      border-radius: 9px;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      background: rgba(12, 22, 38, 0.92);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 4px;
+      text-align: left;
+      overflow: hidden;
+      transition: transform 0.1s ease, border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+    }
+
+    .tool-btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      background: rgba(18, 34, 56, 0.96);
+    }
+
+    .tool-btn:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    .tool-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .tool-btn.amber { border-color: rgba(255, 176, 32, 0.55); }
+    .tool-btn.magenta { border-color: rgba(255, 46, 147, 0.55); }
+    .tool-btn.violet { border-color: rgba(168, 85, 247, 0.55); }
+    .tool-btn.phage { border-color: rgba(56, 189, 248, 0.55); }
+    .tool-btn.flush { border-color: rgba(52, 211, 153, 0.55); }
+
+    .tool-btn.active.amber {
+      background: rgba(120, 66, 10, 0.72);
+      border-color: var(--amber);
+      box-shadow: 0 0 16px rgba(255, 176, 32, 0.42);
+    }
+
+    .tool-btn.active.magenta {
+      background: rgba(120, 14, 68, 0.72);
+      border-color: var(--magenta);
+      box-shadow: 0 0 16px rgba(255, 46, 147, 0.42);
+    }
+
+    .tool-btn.active.violet {
+      background: rgba(76, 29, 149, 0.72);
+      border-color: var(--violet);
+      box-shadow: 0 0 16px rgba(168, 85, 247, 0.42);
+    }
+
+    .tool-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      width: 100%;
+    }
+
+    .tool-name {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .dot.amber { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+    .dot.magenta { background: var(--magenta); box-shadow: 0 0 8px var(--magenta); }
+    .dot.violet { background: var(--violet); box-shadow: 0 0 8px var(--violet); }
+    .dot.phage { background: var(--sky); box-shadow: 0 0 8px var(--sky); }
+    .dot.flush { background: var(--emerald); box-shadow: 0 0 8px var(--emerald); }
+
+    .tool-cost {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .tool-sub {
+      font-size: 11px;
+      color: #cbd5e1;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .tool-progress {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 4px;
+      width: 0%;
+      transition: width 0.08s linear;
+    }
+
+    .tool-btn.amber .tool-progress { background: var(--amber); }
+    .tool-btn.magenta .tool-progress { background: var(--magenta); }
+    .tool-btn.violet .tool-progress { background: var(--violet); }
+    .tool-btn.phage .tool-progress { background: var(--sky); }
+    .tool-btn.flush .tool-progress { background: var(--emerald); }
+
+    /* Modal Overlays */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: radial-gradient(circle at center, rgba(5, 12, 24, 0.56), rgba(4, 8, 16, 0.86));
+      backdrop-filter: blur(4px);
+      transition: opacity 0.2s ease;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      width: min(640px, 100%);
+      max-height: 92dvh;
+      overflow-y: auto;
+      background: rgba(8, 16, 29, 0.94);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      border-radius: 16px;
+      padding: 24px 26px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.72), 0 0 36px rgba(34, 229, 184, 0.12);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 14px;
+    }
+
+    .badge-lab {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      padding: 4px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(34, 229, 184, 0.4);
+      background: rgba(34, 229, 184, 0.1);
+    }
+
+    .game-title {
+      font-size: clamp(32px, 5vw, 48px);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      line-height: 1.05;
+      background: linear-gradient(90deg, #22e5b8, #38bdf8, #ff2e93);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 0 18px rgba(56, 189, 248, 0.35));
+    }
+
+    .subtitle {
+      font-size: 15px;
+      line-height: 1.45;
+      color: #cbd5e1;
+      max-width: 520px;
+    }
+
+    .legend-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      width: 100%;
+      text-align: left;
+      margin-top: 2px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: rgba(15, 28, 48, 0.76);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      font-size: 13px;
+      line-height: 1.35;
+      color: #cbd5e1;
+    }
+
+    .legend-item strong {
+      display: block;
+      color: var(--text-main);
+      font-size: 13px;
+      margin-bottom: 1px;
+    }
+
+    .legend-swatch {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      margin-top: 2px;
+      flex-shrink: 0;
+    }
+
+    .primary-btn {
+      min-width: 220px;
+      min-height: 48px;
+      padding: 12px 26px;
+      border-radius: 10px;
+      border: 1px solid rgba(34, 229, 184, 0.85);
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.9), rgba(14, 165, 233, 0.9));
+      color: #03121c;
+      font-family: var(--font-ui);
+      font-weight: 700;
+      font-size: 17px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 0 24px rgba(34, 229, 184, 0.4);
+      transition: transform 0.12s ease, box-shadow 0.15s ease;
+    }
+
+    .primary-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 0 32px rgba(34, 229, 184, 0.65);
+    }
+
+    .primary-btn:active {
+      transform: scale(0.97);
+    }
+
+    .upgrade-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      width: 100%;
+    }
+
+    .upgrade-card {
+      background: rgba(14, 26, 46, 0.9);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 12px;
+      padding: 14px 12px;
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .upgrade-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--cyan);
+      box-shadow: 0 0 20px rgba(34, 229, 184, 0.28);
+    }
+
+    .upgrade-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--cyan);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .upgrade-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: #ffffff;
+    }
+
+    .upgrade-desc {
+      font-size: 13px;
+      line-height: 1.38;
+      color: #cbd5e1;
+    }
+
+    .upgrade-pick {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--sky);
+      margin-top: 4px;
+    }
+
+    .stats-row {
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      width: 100%;
+    }
+
+    .stat-pill {
+      background: rgba(15, 28, 48, 0.8);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 10px;
+      padding: 8px 14px;
+      min-width: 116px;
+    }
+
+    .stat-pill .k {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--text-muted);
+    }
+
+    .stat-pill .v {
+      font-family: var(--font-mono);
+      font-size: 18px;
+      color: #ffffff;
+      margin-top: 2px;
+    }
+
+    /* Compact responsive adjustments for narrow editor pane & phone landscape */
+    @media (max-width: 900px) {
+      #hud-layer {
+        padding: 8px 10px;
+      }
+      .vitals-group {
+        gap: 8px;
+        margin-left: 38px;
+      }
+      .meter-block {
+        min-width: 88px;
+      }
+      .hud-card {
+        padding: 6px 9px;
+      }
+      .tool-btn {
+        min-width: 98px;
+        min-height: 46px;
+        padding: 5px 8px;
+      }
+      .tool-name {
+        font-size: 12px;
+      }
+      .tip-strip {
+        font-size: 11px;
+        padding: 2px 10px;
+      }
+    }
+
+    @media (max-height: 460px) {
+      .tip-strip {
+        display: none;
+      }
+      .modal-card {
+        padding: 14px 18px;
+        gap: 9px;
+      }
+      .legend-grid {
+        gap: 6px;
+      }
+      .legend-item {
+        padding: 6px 8px;
+        font-size: 12px;
+      }
+      .upgrade-grid {
+        gap: 8px;
+      }
+      .upgrade-card {
+        padding: 10px;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .upgrade-grid {
+        grid-template-columns: 1fr;
+      }
+      .legend-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <div id="hud-layer">
+    <div class="hud-top">
+      <div class="hud-card vitals-group">
+        <div class="meter-block">
+          <div class="meter-head">
+            <span>Patient</span>
+            <span class="meter-val" id="hud-health-val">100%</span>
+          </div>
+          <div class="meter-track">
+            <div class="meter-fill health" id="hud-health-bar" style="width: 100%"></div>
+          </div>
+        </div>
+        <div class="meter-block">
+          <div class="meter-head">
+            <span>Resist</span>
+            <span class="meter-val" id="hud-resist-val">0%</span>
+          </div>
+          <div class="meter-track">
+            <div class="meter-fill resist" id="hud-resist-bar" style="width: 0%"></div>
+          </div>
+        </div>
+        <div class="credits-pill">
+          <span class="credits-label">Bio-Cr</span>
+          <span class="credits-val" id="hud-credits-val">60</span>
+        </div>
+      </div>
+
+      <div class="center-status">
+        <div class="hud-card round-bar">
+          <span class="round-tag" id="hud-round-val">Round 1</span>
+          <span class="timer-tag" id="hud-timer-val">00:40</span>
+          <span class="env-chip" id="hud-env-chip">37°C Stable</span>
+        </div>
+        <div class="alert-banner" id="hud-alert-banner"></div>
+      </div>
+
+      <div class="right-group">
+        <div class="hud-card score-box">
+          <span class="score-label">Score</span>
+          <span class="score-val" id="hud-score-val">0</span>
+        </div>
+        <button class="icon-btn" id="btn-mute" title="Toggle Audio" aria-label="Toggle Audio">🔊</button>
+        <button class="icon-btn" id="btn-pause" title="Pause" aria-label="Pause">⏸</button>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="tip-strip" id="hud-tip-strip">
+        Click any sector to deploy a Buffer Shield · Finish antibiotic courses to avoid the Evolution Trap
+      </div>
+      <div class="hud-card dock">
+        <button class="tool-btn amber" id="btn-ab-amber" data-ab="amber">
+          <div class="tool-top">
+            <span class="tool-name"><span class="dot amber"></span>Amber</span>
+            <span class="tool-cost" id="cost-amber">18 Cr</span>
+          </div>
+          <div class="tool-sub">
+            <span id="status-amber">Start Course</span>
+            <span id="pct-amber">[Q]</span>
+          </div>
+          <div class="tool-progress" id="prog-amber"></div>
+        </button>
+
+        <button class="tool-btn magenta" id="btn-ab-magenta" data-ab="magenta">
+          <div class="tool-top">
+            <span class="tool-name"><span class="dot magenta"></span>Magenta</span>
+            <span class="tool-cost" id="cost-magenta">20 Cr</span>
+          </div>
+          <div class="tool-sub">
+            <span id="status-magenta">Start Course</span>
+            <span id="pct-magenta">[W]</span>
+          </div>
+          <div class="tool-progress" id="prog-magenta"></div>
+        </button>
+
+        <button class="tool-btn violet" id="btn-ab-violet" data-ab="violet">
+          <div class="tool-top">
+            <span class="tool-name"><span class="dot violet"></span>Violet</span>
+            <span class="tool-cost" id="cost-violet">22 Cr</span>
+          </div>
+          <div class="tool-sub">
+            <span id="status-violet">Start Course</span>
+            <span id="pct-violet">[E]</span>
+          </div>
+          <div class="tool-progress" id="prog-violet"></div>
+        </button>
+
+        <button class="tool-btn phage" id="btn-phage">
+          <div class="tool-top">
+            <span class="tool-name"><span class="dot phage"></span>Phages</span>
+            <span class="tool-cost" id="cost-phage">24 Cr</span>
+          </div>
+          <div class="tool-sub">
+            <span id="status-phage">Hunt Resistant</span>
+            <span>[R]</span>
+          </div>
+          <div class="tool-progress" id="prog-phage"></div>
+        </button>
+
+        <button class="tool-btn flush" id="btn-flush">
+          <div class="tool-top">
+            <span class="tool-name"><span class="dot flush"></span>Flush</span>
+            <span class="tool-cost" id="cost-flush">28 Cr</span>
+          </div>
+          <div class="tool-sub">
+            <span id="status-flush">Clear Surface</span>
+            <span>[F]</span>
+          </div>
+          <div class="tool-progress" id="prog-flush"></div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div class="overlay" id="overlay-title">
+    <div class="modal-card">
+      <div class="badge-lab">Cellular Micro-Bio Strategy</div>
+      <h1 class="game-title">Plasmid Panic</h1>
+      <p class="subtitle">
+        Race bacterial natural selection inside a live patient petri dish. Complete full antibiotic courses, pair bacteriophages against resistant mutants, and buffer sectors against immune flare waves.
+      </p>
+      <div class="legend-grid">
+        <div class="legend-item">
+          <span class="legend-swatch" style="background: #ffb020; box-shadow: 0 0 8px #ffb020;"></span>
+          <div><strong>Evolution Trap</strong>Stopping a course early leaves resistant survivors free to share plasmids.</div>
+        </div>
+        <div class="legend-item">
+          <span class="legend-swatch" style="background: #ff2e93; box-shadow: 0 0 8px #ff2e93;"></span>
+          <div><strong>Combo Therapy</strong>Stack 2+ antibiotics to crush single-mutant escapes with synergy.</div>
+        </div>
+        <div class="legend-item">
+          <span class="legend-swatch" style="background: #38bdf8; box-shadow: 0 0 8px #38bdf8;"></span>
+          <div><strong>Phage Pairing</strong>Deploy bacteriophages that specifically hunt &amp; lyse resistant strains.</div>
+        </div>
+        <div class="legend-item">
+          <span class="legend-swatch" style="background: #34d399; box-shadow: 0 0 8px #34d399;"></span>
+          <div><strong>Sector Buffers</strong>Click/tap sectors during red flares to block white blood cell waves.</div>
+        </div>
+      </div>
+      <button class="primary-btn" id="btn-start">Start Containment</button>
+    </div>
+  </div>
+
+  <!-- Upgrade Overlay -->
+  <div class="overlay hidden" id="overlay-upgrade">
+    <div class="modal-card">
+      <div class="badge-lab" id="upgrade-badge">Round 1 Stabilized</div>
+      <h2 class="game-title" style="font-size: clamp(24px, 4vw, 34px);">Select Lab Upgrade</h2>
+      <p class="subtitle" id="upgrade-summary">Colony contained. Choose one upgrade before the next wave begins.</p>
+      <div class="upgrade-grid" id="upgrade-grid"></div>
+    </div>
+  </div>
+
+  <!-- Game Over / Pause Overlay -->
+  <div class="overlay hidden" id="overlay-end">
+    <div class="modal-card">
+      <div class="badge-lab" id="end-badge">Critical Decline</div>
+      <h2 class="game-title" id="end-title" style="font-size: clamp(28px, 4.5vw, 40px);">Superbug Takeover</h2>
+      <p class="subtitle" id="end-desc">Resistant plasmids overran the petri dish and patient vitals collapsed.</p>
+      <div class="stats-row">
+        <div class="stat-pill"><div class="k">Score</div><div class="v" id="end-score">0</div></div>
+        <div class="stat-pill"><div class="k">Best</div><div class="v" id="end-best">0</div></div>
+        <div class="stat-pill"><div class="k">Round</div><div class="v" id="end-round">1</div></div>
+        <div class="stat-pill"><div class="k">Peak Resist</div><div class="v" id="end-resist">0%</div></div>
+      </div>
+      <button class="primary-btn" id="btn-restart">Retry Containment</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

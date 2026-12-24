@@ -1,0 +1,569 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Antigen Express</title>
+  <style>
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #04151c;
+      font-family: 'ChakraPetch', system-ui, -apple-system, sans-serif;
+      color: #e6fff8;
+    }
+
+    #game-root {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+    }
+
+    #game-root canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    .ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+               max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .ui-hidden {
+      display: none !important;
+    }
+
+    /* Title Overlay */
+    #title-overlay {
+      background: radial-gradient(circle at 50% 45%, rgba(4, 26, 34, 0.16), rgba(2, 12, 18, 0.48));
+      flex-direction: column;
+      gap: 18px;
+      text-align: center;
+      pointer-events: auto;
+    }
+
+    .title-panel {
+      background: linear-gradient(160deg, rgba(6, 36, 44, 0.92), rgba(4, 20, 28, 0.94));
+      border: 2px solid rgba(34, 255, 178, 0.65);
+      box-shadow: 0 0 36px rgba(16, 232, 155, 0.25), inset 0 0 24px rgba(16, 232, 155, 0.12);
+      border-radius: 18px;
+      padding: 26px 32px;
+      max-width: min(560px, 92vw);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .title-badge {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 2.2px;
+      text-transform: uppercase;
+      color: #69ffd0;
+      background: rgba(18, 128, 96, 0.32);
+      border: 1px solid rgba(80, 255, 198, 0.45);
+      border-radius: 999px;
+      padding: 4px 14px;
+    }
+
+    .title-heading {
+      font-size: clamp(32px, 6vw, 52px);
+      font-weight: 700;
+      line-height: 1.04;
+      letter-spacing: 1.5px;
+      color: #ffffff;
+      text-shadow: 0 0 22px rgba(24, 255, 176, 0.55), 0 3px 0 #07443a;
+    }
+
+    .title-heading span {
+      color: #3dffb8;
+    }
+
+    .title-desc {
+      font-size: clamp(14px, 2vw, 16px);
+      line-height: 1.45;
+      color: #bceee2;
+      max-width: 460px;
+    }
+
+    .antigen-legend {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin: 2px 0;
+    }
+
+    .legend-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: rgba(8, 28, 36, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #e6fff8;
+    }
+
+    .legend-dot {
+      width: 10px;
+      height: 10px;
+      display: inline-block;
+    }
+
+    .btn-primary {
+      pointer-events: auto;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: #03211a;
+      background: linear-gradient(180deg, #5cffc6 0%, #17d996 100%);
+      border: 2px solid #b5ffe6;
+      border-radius: 12px;
+      padding: 13px 38px;
+      min-width: 180px;
+      min-height: 48px;
+      cursor: pointer;
+      box-shadow: 0 0 24px rgba(34, 255, 178, 0.45), 0 4px 0 #0b7a55;
+      transition: transform 0.08s ease, filter 0.12s ease;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.08);
+    }
+
+    .btn-primary:active {
+      transform: translateY(2px);
+    }
+
+    .btn-secondary {
+      pointer-events: auto;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: #c8fff0;
+      background: rgba(10, 44, 54, 0.9);
+      border: 1.5px solid rgba(72, 232, 186, 0.5);
+      border-radius: 10px;
+      padding: 10px 20px;
+      min-height: 44px;
+      cursor: pointer;
+      transition: background 0.12s ease, transform 0.08s ease;
+    }
+
+    .btn-secondary:hover {
+      background: rgba(18, 72, 82, 0.95);
+    }
+
+    .btn-secondary:active {
+      transform: translateY(1px);
+    }
+
+    .control-hint {
+      font-size: 13px;
+      color: #82d9c6;
+      letter-spacing: 0.4px;
+    }
+
+    /* Upgrade Lab Overlay */
+    #upgrade-overlay {
+      background: rgba(2, 14, 20, 0.8);
+      pointer-events: auto;
+    }
+
+    .lab-panel {
+      background: linear-gradient(165deg, rgba(7, 34, 44, 0.96), rgba(4, 18, 26, 0.97));
+      border: 2px solid rgba(46, 245, 182, 0.6);
+      box-shadow: 0 0 40px rgba(16, 224, 155, 0.22);
+      border-radius: 18px;
+      padding: 20px 24px;
+      width: min(760px, 95vw);
+      max-height: 90dvh;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .lab-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      border-bottom: 1px solid rgba(64, 230, 178, 0.25);
+      padding-bottom: 10px;
+    }
+
+    .lab-title {
+      font-size: clamp(20px, 3.2vw, 28px);
+      font-weight: 700;
+      color: #54ffc6;
+      letter-spacing: 1px;
+    }
+
+    .lab-subtitle {
+      font-size: 14px;
+      color: #a9e4d7;
+    }
+
+    .intel-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 198, 56, 0.16);
+      border: 1.5px solid #ffbe2e;
+      color: #ffe28a;
+      font-size: 18px;
+      font-weight: 700;
+      padding: 6px 14px;
+      border-radius: 999px;
+    }
+
+    .upgrade-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+    }
+
+    .upgrade-card {
+      background: rgba(8, 30, 39, 0.92);
+      border: 1.5px solid rgba(64, 214, 168, 0.35);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .upgrade-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .upgrade-name {
+      font-size: 16px;
+      font-weight: 700;
+      color: #e9fff9;
+    }
+
+    .upgrade-lvl {
+      font-size: 13px;
+      font-weight: 700;
+      color: #4effc2;
+      white-space: nowrap;
+    }
+
+    .upgrade-desc {
+      font-size: 13px;
+      color: #9ed7ca;
+      line-height: 1.35;
+    }
+
+    .upgrade-pips {
+      display: flex;
+      gap: 5px;
+      margin: 2px 0;
+    }
+
+    .pip {
+      height: 6px;
+      flex: 1;
+      border-radius: 3px;
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    .pip.filled {
+      background: #2ef5b2;
+      box-shadow: 0 0 8px rgba(46, 245, 178, 0.6);
+    }
+
+    .btn-buy {
+      pointer-events: auto;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 8px 12px;
+      min-height: 40px;
+      border-radius: 8px;
+      border: 1.5px solid #ffbe2e;
+      background: rgba(255, 190, 46, 0.18);
+      color: #ffe394;
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+
+    .btn-buy:hover:not(:disabled) {
+      background: rgba(255, 190, 46, 0.34);
+    }
+
+    .btn-buy:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      border-color: rgba(255, 255, 255, 0.2);
+      color: #8ab2a9;
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .lab-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(64, 230, 178, 0.2);
+    }
+
+    /* Pause Overlay */
+    #pause-overlay {
+      background: rgba(2, 14, 20, 0.72);
+      pointer-events: auto;
+    }
+
+    .pause-panel {
+      background: linear-gradient(160deg, rgba(7, 36, 46, 0.96), rgba(4, 18, 26, 0.96));
+      border: 2px solid rgba(46, 245, 182, 0.6);
+      border-radius: 16px;
+      padding: 24px 28px;
+      min-width: min(320px, 88vw);
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 12px;
+      text-align: center;
+    }
+
+    .pause-title {
+      font-size: 28px;
+      font-weight: 700;
+      color: #4effc2;
+      margin-bottom: 4px;
+    }
+
+    /* 0.5-Second Reset Flash Overlay */
+    #reset-flash {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle, rgba(255, 64, 92, 0.28), rgba(140, 12, 34, 0.76));
+      opacity: 0;
+      transition: opacity 0.12s ease;
+    }
+
+    #reset-flash.active {
+      opacity: 1;
+    }
+
+    .reset-banner {
+      background: rgba(34, 4, 14, 0.92);
+      border: 2px solid #ff4d6d;
+      color: #ffdce3;
+      font-size: clamp(18px, 4vw, 28px);
+      font-weight: 700;
+      letter-spacing: 2px;
+      padding: 12px 26px;
+      border-radius: 12px;
+      box-shadow: 0 0 28px rgba(255, 77, 109, 0.6);
+    }
+
+    /* Mobile Touch Controls */
+    #touch-controls {
+      position: fixed;
+      inset: 0;
+      z-index: 15;
+      pointer-events: none;
+    }
+
+    #touch-stick-zone {
+      position: fixed;
+      left: 0;
+      top: 70px;
+      bottom: 0;
+      width: 56vw;
+      pointer-events: auto;
+      touch-action: none;
+    }
+
+    #stick-base {
+      position: fixed;
+      width: 108px;
+      height: 108px;
+      border-radius: 50%;
+      border: 2px solid rgba(64, 255, 192, 0.55);
+      background: rgba(6, 36, 44, 0.35);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      display: none;
+    }
+
+    #stick-knob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #82ffda, #1ed999);
+      box-shadow: 0 0 14px rgba(46, 255, 186, 0.7);
+      transform: translate(-50%, -50%);
+    }
+
+    #touch-dash-btn {
+      position: fixed;
+      right: max(22px, env(safe-area-inset-right));
+      bottom: max(22px, env(safe-area-inset-bottom));
+      width: 74px;
+      height: 74px;
+      border-radius: 50%;
+      pointer-events: auto;
+      touch-action: none;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: #04221a;
+      background: radial-gradient(circle at 35% 30%, #8effdb, #19d694);
+      border: 2.5px solid #c6ffec;
+      box-shadow: 0 0 22px rgba(32, 245, 174, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    #touch-dash-btn:active {
+      transform: scale(0.93);
+    }
+
+    @media (max-height: 440px) {
+      .title-panel {
+        padding: 14px 20px;
+        gap: 8px;
+      }
+      .title-desc {
+        font-size: 13px;
+      }
+      .lab-panel {
+        padding: 12px 16px;
+        gap: 10px;
+      }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-root"></div>
+
+  <!-- Title Overlay -->
+  <div id="title-overlay" class="ui-layer">
+    <div class="title-panel">
+      <div class="title-badge">Immune System Courier</div>
+      <h1 class="title-heading">ANTIGEN <span>EXPRESS</span></h1>
+      <p class="title-desc">
+        Scoop viral antigen fragments at the <strong>Wound Site</strong>, ride pulsing emerald lymphatic currents, dodge viral decoys, and deliver each badge to the matching <strong>Helper T-Cell</strong> at the Lymph Node!
+      </p>
+      <div class="antigen-legend">
+        <span class="legend-chip"><span class="legend-dot" style="background:#22e5ff;clip-path:polygon(50% 0%,0% 100%,100% 100%);"></span>Triangle</span>
+        <span class="legend-chip"><span class="legend-dot" style="background:#ffbe2e;clip-path:polygon(25% 0%,75% 0%,100% 50%,75% 100%,25% 100%,0% 50%);"></span>Hexagon</span>
+        <span class="legend-chip"><span class="legend-dot" style="background:#ff4fd8;clip-path:polygon(50% 0%,100% 50%,50% 100%,0% 50%);"></span>Diamond</span>
+      </div>
+      <button id="btn-start" class="btn-primary" type="button">PLAY</button>
+      <div id="title-controls" class="control-hint">WASD / Arrows to Move • SPACE / SHIFT to Dash</div>
+    </div>
+  </div>
+
+  <!-- Upgrade Lab Overlay -->
+  <div id="upgrade-overlay" class="ui-layer ui-hidden">
+    <div class="lab-panel">
+      <div class="lab-header">
+        <div>
+          <div id="lab-title" class="lab-title">LYMPH NODE UPGRADE LAB</div>
+          <div id="lab-subtitle" class="lab-subtitle">Spend Intel Points on pathway surges and courier upgrades</div>
+        </div>
+        <div class="intel-pill">INTEL: <span id="lab-intel">0</span></div>
+      </div>
+      <div id="upgrade-grid" class="upgrade-grid"></div>
+      <div class="lab-footer">
+        <div id="lab-stats" class="control-hint">Wave 1 Complete</div>
+        <button id="btn-lab-continue" class="btn-primary" type="button">NEXT WAVE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause Overlay -->
+  <div id="pause-overlay" class="ui-layer ui-hidden">
+    <div class="pause-panel">
+      <div class="pause-title">PAUSED</div>
+      <button id="btn-resume" class="btn-primary" type="button">RESUME</button>
+      <button id="btn-pause-lab" class="btn-secondary" type="button">UPGRADE LAB</button>
+      <button id="btn-pause-restart" class="btn-secondary" type="button">RESTART WAVE</button>
+      <button id="btn-pause-mute" class="btn-secondary" type="button">SOUND: ON</button>
+    </div>
+  </div>
+
+  <!-- 0.5s Infection Spread Reset Flash -->
+  <div id="reset-flash">
+    <div class="reset-banner">INFECTION SPREAD — RESETTING!</div>
+  </div>
+
+  <!-- Mobile Touch Controls -->
+  <div id="touch-controls" class="ui-hidden">
+    <div id="touch-stick-zone"></div>
+    <div id="stick-base"><div id="stick-knob"></div></div>
+    <button id="touch-dash-btn" type="button">DASH</button>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>
