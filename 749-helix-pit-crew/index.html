@@ -1,0 +1,864 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Helix Pit Crew</title>
+  <style>
+    @font-face {
+      font-family: 'Audiowide';
+      src: url('assets/fonts/Audiowide-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #040814;
+      --panel-bg: rgba(7, 15, 34, 0.84);
+      --panel-border: rgba(56, 226, 255, 0.35);
+      --cyan: #38e2ff;
+      --magenta: #ff3db8;
+      --emerald: #2eff9c;
+      --amber: #ffb830;
+      --crimson: #ff3b5c;
+      --text-main: #eef8ff;
+      --text-muted: #93b4d4;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Overlay Containers */
+    .overlay-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* HUD TOP BAR */
+    #hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      width: 100%;
+    }
+
+    .hud-plate {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 8px 14px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55), inset 0 0 12px rgba(56, 226, 255, 0.08);
+    }
+
+    .hud-integrity {
+      min-width: 210px;
+      flex: 0 1 260px;
+    }
+
+    .hud-label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 5px;
+    }
+
+    .hud-label {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .hud-value {
+      font-family: 'Audiowide', sans-serif;
+      font-size: 16px;
+      color: var(--text-main);
+      text-shadow: 0 0 10px rgba(56, 226, 255, 0.45);
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 11px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 5px;
+      transition: width 0.16s ease-out, background 0.25s ease;
+      background: linear-gradient(90deg, #18c8ff, #2eff9c);
+      box-shadow: 0 0 12px rgba(46, 255, 156, 0.65);
+    }
+
+    .bar-fill.pulse-heal {
+      filter: brightness(1.45);
+    }
+
+    .hud-mitosis {
+      min-width: 190px;
+      flex: 0 1 230px;
+      text-align: center;
+    }
+
+    .bar-fill.mitosis-fill {
+      background: linear-gradient(90deg, #7c4dff, #38e2ff);
+      box-shadow: 0 0 10px rgba(56, 226, 255, 0.55);
+    }
+
+    .hud-right-group {
+      display: flex;
+      align-items: stretch;
+      gap: 8px;
+    }
+
+    .hud-score {
+      min-width: 145px;
+      text-align: right;
+    }
+
+    .streak-tag {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--emerald);
+      letter-spacing: 0.06em;
+      min-height: 16px;
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0 12px;
+      border-radius: 10px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.94);
+    }
+
+    .icon-btn:hover {
+      border-color: var(--cyan);
+      background: rgba(20, 42, 78, 0.9);
+    }
+
+    /* CENTER-TOP ALERT BANNER */
+    #alert-slot {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 40px;
+      margin-top: 6px;
+      pointer-events: none;
+    }
+
+    #alert-banner {
+      padding: 7px 18px;
+      border-radius: 999px;
+      font-family: 'Audiowide', sans-serif;
+      font-size: 14px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      background: rgba(18, 8, 28, 0.9);
+      border: 1.5px solid var(--amber);
+      color: #fff6dc;
+      box-shadow: 0 0 22px rgba(255, 184, 48, 0.45);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+      opacity: 0;
+      transform: translateY(-6px);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    #alert-banner.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    #alert-banner.alarm {
+      border-color: var(--crimson);
+      box-shadow: 0 0 24px rgba(255, 59, 92, 0.65);
+      color: #ffe3e9;
+    }
+
+    #alert-banner.flare {
+      border-color: #ffe66d;
+      box-shadow: 0 0 26px rgba(255, 230, 109, 0.75);
+      color: #fffbe0;
+    }
+
+    #alert-banner.heat {
+      border-color: #ff6b35;
+      box-shadow: 0 0 24px rgba(255, 107, 53, 0.65);
+      color: #ffe8de;
+    }
+
+    #alert-banner.success {
+      border-color: var(--emerald);
+      box-shadow: 0 0 24px rgba(46, 255, 156, 0.65);
+      color: #e4fff2;
+    }
+
+    /* BOTTOM CONTROL DOCK */
+    #hud-bottom {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      width: 100%;
+    }
+
+    .tool-dock {
+      display: flex;
+      gap: 10px;
+      pointer-events: auto;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 14px;
+      padding: 8px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6);
+      position: relative;
+    }
+
+    .tool-dock.scrambled {
+      border-color: var(--crimson);
+      box-shadow: 0 0 24px rgba(255, 59, 92, 0.65);
+      animation: dockJitter 0.16s infinite alternate;
+    }
+
+    @keyframes dockJitter {
+      0% { transform: translate(-2px, 1px); }
+      100% { transform: translate(2px, -1px); }
+    }
+
+    .tool-btn {
+      pointer-events: auto;
+      min-width: 136px;
+      min-height: 58px;
+      padding: 6px 24px 6px 10px;
+      border-radius: 10px;
+      background: rgba(14, 26, 52, 0.85);
+      border: 1.5px solid rgba(120, 175, 225, 0.25);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: transform 0.1s ease, border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+      position: relative;
+      text-align: left;
+    }
+
+    .tool-btn:active {
+      transform: scale(0.95);
+    }
+
+    .tool-btn img {
+      width: 38px;
+      height: 38px;
+      object-fit: contain;
+      flex-shrink: 0;
+      filter: drop-shadow(0 0 6px rgba(56, 226, 255, 0.45));
+    }
+
+    .tool-meta {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+
+    .tool-name {
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+
+    .tool-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .key-badge {
+      position: absolute;
+      top: 4px;
+      right: 5px;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.12);
+      color: var(--text-muted);
+    }
+
+    .tool-btn.active[data-tool="excision"] {
+      border-color: var(--cyan);
+      background: rgba(16, 62, 92, 0.92);
+      box-shadow: 0 0 18px rgba(56, 226, 255, 0.55);
+    }
+
+    .tool-btn.active[data-tool="plasma"] {
+      border-color: var(--magenta);
+      background: rgba(78, 18, 66, 0.92);
+      box-shadow: 0 0 18px rgba(255, 61, 184, 0.55);
+    }
+
+    .tool-btn.active[data-tool="ligase"] {
+      border-color: var(--emerald);
+      background: rgba(14, 72, 54, 0.92);
+      box-shadow: 0 0 18px rgba(46, 255, 156, 0.55);
+    }
+
+    /* HAZARD CONTROLS (SHIELD + THERMAL VENT) */
+    .hazard-dock {
+      display: flex;
+      gap: 10px;
+      pointer-events: auto;
+    }
+
+    .hazard-btn {
+      pointer-events: auto;
+      min-width: 138px;
+      min-height: 58px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      background: var(--panel-bg);
+      border: 1.5px solid rgba(120, 175, 225, 0.3);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 4px;
+      backdrop-filter: blur(8px);
+      transition: transform 0.09s ease, border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+    }
+
+    .hazard-btn:active {
+      transform: scale(0.94);
+    }
+
+    .hazard-btn-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: 0.04em;
+    }
+
+    .hazard-btn-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-align: left;
+    }
+
+    .hazard-btn.shield-urgent {
+      border-color: #ffe66d;
+      background: rgba(92, 66, 12, 0.92);
+      box-shadow: 0 0 24px rgba(255, 230, 109, 0.85);
+      animation: urgentPulse 0.55s infinite alternate;
+    }
+
+    .hazard-btn.shield-active {
+      border-color: var(--cyan);
+      background: rgba(12, 74, 104, 0.95);
+      box-shadow: 0 0 22px rgba(56, 226, 255, 0.8);
+    }
+
+    .hazard-btn.vent-urgent {
+      border-color: #ff6b35;
+      background: rgba(98, 28, 14, 0.94);
+      box-shadow: 0 0 24px rgba(255, 107, 53, 0.85);
+      animation: urgentPulse 0.45s infinite alternate;
+    }
+
+    @keyframes urgentPulse {
+      0% { transform: scale(1); }
+      100% { transform: scale(1.04); }
+    }
+
+    .heat-mini-track {
+      width: 100%;
+      height: 7px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+    }
+
+    .heat-mini-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #38e2ff, #ffb830, #ff3b5c);
+      transition: width 0.1s ease-out;
+    }
+
+    /* MODAL OVERLAYS (TITLE & GAME OVER) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: radial-gradient(circle at center, rgba(6, 14, 34, 0.55) 0%, rgba(3, 6, 16, 0.82) 100%);
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      width: min(560px, 94vw);
+      background: rgba(7, 15, 34, 0.9);
+      border: 1.5px solid rgba(56, 226, 255, 0.5);
+      border-radius: 18px;
+      padding: 24px 26px;
+      box-shadow: 0 12px 48px rgba(0, 0, 0, 0.75), 0 0 36px rgba(56, 226, 255, 0.18);
+      backdrop-filter: blur(12px);
+      text-align: center;
+    }
+
+    .game-title {
+      font-family: 'Audiowide', sans-serif;
+      font-size: clamp(28px, 5vw, 44px);
+      margin: 0 0 6px 0;
+      letter-spacing: 0.06em;
+      background: linear-gradient(90deg, #38e2ff, #a9f9ff, #ff3db8);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      filter: drop-shadow(0 0 14px rgba(56, 226, 255, 0.4));
+    }
+
+    .game-tagline {
+      margin: 0 0 18px 0;
+      font-size: 15px;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    .legend-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+      text-align: left;
+    }
+
+    .legend-item {
+      background: rgba(14, 28, 56, 0.72);
+      border: 1px solid rgba(120, 175, 225, 0.22);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .legend-item-head {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 700;
+      font-size: 13px;
+    }
+
+    .legend-item-head img {
+      width: 26px;
+      height: 26px;
+      object-fit: contain;
+    }
+
+    .legend-item-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.25;
+    }
+
+    .control-hint {
+      font-size: 13px;
+      color: #b7d7f4;
+      margin-bottom: 18px;
+    }
+
+    .primary-cta {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 210px;
+      min-height: 50px;
+      padding: 12px 28px;
+      border-radius: 12px;
+      border: 1.5px solid var(--cyan);
+      background: linear-gradient(135deg, #0b7ea8, #19c8ff);
+      color: #03101e;
+      font-family: 'Audiowide', sans-serif;
+      font-size: 18px;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      box-shadow: 0 0 24px rgba(56, 226, 255, 0.55);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .primary-cta:hover {
+      filter: brightness(1.12);
+    }
+
+    .primary-cta:active {
+      transform: scale(0.96);
+    }
+
+    .primary-cta:disabled {
+      opacity: 0.55;
+      cursor: default;
+    }
+
+    .best-record {
+      margin-top: 12px;
+      font-size: 13px;
+      color: var(--emerald);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+    }
+
+    /* GAME OVER STATS */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin: 16px 0 20px 0;
+    }
+
+    .stat-box {
+      background: rgba(14, 28, 56, 0.78);
+      border: 1px solid rgba(56, 226, 255, 0.24);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+    }
+
+    .stat-num {
+      font-family: 'Audiowide', sans-serif;
+      font-size: 22px;
+      color: var(--text-main);
+      margin-top: 2px;
+    }
+
+    /* COMPACT / MOBILE LANDSCAPE & EDITOR PANE RESPONSIVE */
+    @media (max-width: 900px), (max-height: 460px) {
+      .overlay-layer {
+        padding: 8px 12px;
+      }
+      .hud-plate {
+        padding: 6px 10px;
+      }
+      .hud-integrity {
+        min-width: 150px;
+        margin-left: 44px; /* Clear top-left host Play menu on phones */
+      }
+      .hud-mitosis {
+        min-width: 135px;
+      }
+      .hud-score {
+        min-width: 110px;
+      }
+      .hud-value {
+        font-size: 14px;
+      }
+      .tool-dock {
+        padding: 5px;
+        gap: 6px;
+      }
+      .tool-btn {
+        min-width: 96px;
+        min-height: 48px;
+        padding: 5px 8px;
+        gap: 6px;
+      }
+      .tool-btn img {
+        width: 28px;
+        height: 28px;
+      }
+      .tool-name {
+        font-size: 12px;
+      }
+      .tool-sub {
+        font-size: 10px;
+      }
+      .hazard-btn {
+        min-width: 108px;
+        min-height: 48px;
+        padding: 5px 9px;
+      }
+      .hazard-btn-top {
+        font-size: 12px;
+      }
+      .modal-card {
+        padding: 16px 18px;
+      }
+      .legend-grid {
+        gap: 6px;
+        margin-bottom: 12px;
+      }
+      .legend-item {
+        padding: 7px;
+      }
+    }
+
+    @media (pointer: coarse) {
+      .key-badge {
+        display: none;
+      }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- ACTIVE HUD -->
+  <div id="hud-overlay" class="overlay-layer hidden">
+    <div>
+      <div id="hud-top">
+        <div class="hud-plate hud-integrity">
+          <div class="hud-label-row">
+            <span class="hud-label">Genome Integrity</span>
+            <span id="hud-integrity-val" class="hud-value">100%</span>
+          </div>
+          <div class="bar-track">
+            <div id="hud-integrity-bar" class="bar-fill"></div>
+          </div>
+        </div>
+
+        <div class="hud-plate hud-mitosis">
+          <div class="hud-label-row">
+            <span id="hud-cycle-label" class="hud-label">Cycle 1</span>
+            <span id="hud-mitosis-timer" class="hud-value">0:45</span>
+          </div>
+          <div class="bar-track">
+            <div id="hud-mitosis-bar" class="bar-fill mitosis-fill" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <div class="hud-right-group">
+          <div class="hud-plate hud-score">
+            <div id="hud-score-val" class="hud-value">0</div>
+            <div id="hud-streak-val" class="streak-tag">READY</div>
+          </div>
+          <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle Audio">SFX ON</button>
+        </div>
+      </div>
+
+      <div id="alert-slot">
+        <div id="alert-banner">SYSTEM NOMINAL</div>
+      </div>
+    </div>
+
+    <div id="hud-bottom">
+      <div id="tool-dock" class="tool-dock">
+        <button class="tool-btn active" data-tool="excision" type="button">
+          <span class="key-badge">1</span>
+          <img src="assets/sprites/bot_excision.png" alt="Excision Bot">
+          <span class="tool-meta">
+            <span class="tool-name">EXCISION</span>
+            <span class="tool-sub">All-Purpose</span>
+          </span>
+        </button>
+
+        <button class="tool-btn" data-tool="plasma" type="button">
+          <span class="key-badge">2</span>
+          <img src="assets/sprites/bot_plasma.png" alt="Plasma Cutter">
+          <span class="tool-meta">
+            <span class="tool-name">PLASMA 2×</span>
+            <span class="tool-sub">Fast Dimers</span>
+          </span>
+        </button>
+
+        <button class="tool-btn" data-tool="ligase" type="button">
+          <span class="key-badge">3</span>
+          <img src="assets/sprites/bot_ligase.png" alt="Ligase Welder">
+          <span class="tool-meta">
+            <span class="tool-name">LIGASE</span>
+            <span class="tool-sub">Weld Breaks</span>
+          </span>
+        </button>
+      </div>
+
+      <div class="hazard-dock">
+        <button id="btn-shield" class="hazard-btn" type="button">
+          <span class="hazard-btn-top">
+            <span>CORE SHIELD</span>
+            <span class="key-badge" style="position:static;">SPACE</span>
+          </span>
+          <span id="shield-status" class="hazard-btn-sub">Blocks Solar Flares</span>
+        </button>
+
+        <button id="btn-vent" class="hazard-btn" type="button">
+          <span class="hazard-btn-top">
+            <span>THERMAL VENT</span>
+            <span class="key-badge" style="position:static;">V</span>
+          </span>
+          <div class="heat-mini-track">
+            <div id="heat-bar-fill" class="heat-mini-fill"></div>
+          </div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TITLE OVERLAY -->
+  <div id="title-overlay" class="modal-backdrop">
+    <div class="modal-card">
+      <h1 class="game-title">HELIX PIT CREW</h1>
+      <p class="game-tagline">
+        Patch UV thymine dimers and cosmic double-strand breaks on the scrolling DNA highway before mitosis locks in permanent mutations.
+      </p>
+
+      <div class="legend-grid">
+        <div class="legend-item">
+          <div class="legend-item-head" style="color:#38e2ff;">
+            <img src="assets/sprites/bot_excision.png" alt="">
+            <span>Excision</span>
+          </div>
+          <div class="legend-item-desc">Standard enzyme bot. Cleanly patches UV dimers &amp; stabilizes breaks.</div>
+        </div>
+        <div class="legend-item">
+          <div class="legend-item-head" style="color:#ff3db8;">
+            <img src="assets/sprites/bot_plasma.png" alt="">
+            <span>Plasma 2×</span>
+          </div>
+          <div class="legend-item-desc">Slices stubborn UV dimers twice as fast. Builds extra core heat.</div>
+        </div>
+        <div class="legend-item">
+          <div class="legend-item-head" style="color:#2eff9c;">
+            <img src="assets/sprites/bot_ligase.png" alt="">
+            <span>Ligase</span>
+          </div>
+          <div class="legend-item-desc">Welds severed double-strand breaks rapidly with integrity boost.</div>
+        </div>
+      </div>
+
+      <div id="title-control-hint" class="control-hint">
+        Click damage sites to dispatch bots • Keys 1-3 switch tools • SPACE shields flares • Tap V to vent heat
+      </div>
+
+      <button id="btn-start" class="primary-cta" type="button" disabled>LOADING...</button>
+      <div id="title-best" class="best-record"></div>
+    </div>
+  </div>
+
+  <!-- GAME OVER OVERLAY -->
+  <div id="gameover-overlay" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h2 id="gameover-title" class="game-title" style="font-size:clamp(24px,4.5vw,38px);">GENOME COLLAPSE</h2>
+      <p id="gameover-sub" class="game-tagline">Too many permanent mutations breached the Mitosis Gate.</p>
+
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-label">Final Score</div>
+          <div id="go-score" class="stat-num">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Best Score</div>
+          <div id="go-best" class="stat-num" style="color:#2eff9c;">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">DNA Repaired</div>
+          <div id="go-repaired" class="stat-num">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Cycles / Mutations</div>
+          <div id="go-cycles" class="stat-num">1 / 0</div>
+        </div>
+      </div>
+
+      <button id="btn-restart" class="primary-cta" type="button">PLAY AGAIN</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

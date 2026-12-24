@@ -1,0 +1,963 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Acid-Mantle Fortress</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'Lilita One';
+      src: url('assets/fonts/LilitaOne-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Varela Round';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #2b160d;
+      --plate-bg: rgba(45, 22, 12, 0.86);
+      --plate-bg-soft: rgba(58, 29, 16, 0.78);
+      --plate-border: rgba(244, 199, 123, 0.42);
+      --plate-border-hot: #f6c453;
+      --gold: #f6c453;
+      --amber: #e68a3e;
+      --coral: #e86b54;
+      --cream: #fff4df;
+      --muted: #d9bfa0;
+      --teal: #58c9b9;
+      --plum: #a83c63;
+      --crimson: #e04b5a;
+      --good: #7bd67c;
+      --warn: #f5b841;
+      --bad: #f05a65;
+      --font-display: 'Lilita One', system-ui, sans-serif;
+      --font-body: 'Varela Round', system-ui, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      font-family: var(--font-body);
+      color: var(--cream);
+    }
+
+    #game-root {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-root canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Overlay shell */
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    /* TOP HUD BAR */
+    .hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      transition: opacity 0.25s ease;
+    }
+
+    .hud-top.hidden,
+    .hud-bottom.hidden {
+      opacity: 0;
+      pointer-events: none !important;
+      visibility: hidden;
+    }
+
+    .hud-cluster {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      pointer-events: auto;
+    }
+
+    .hud-pill {
+      background: var(--plate-bg);
+      border: 1.5px solid var(--plate-border);
+      border-radius: 14px;
+      padding: 6px 12px;
+      box-shadow: 0 4px 14px rgba(18, 7, 3, 0.45);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      backdrop-filter: blur(4px);
+    }
+
+    .hud-stat {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.1;
+    }
+
+    .hud-label {
+      font-size: 10px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .hud-val {
+      font-family: var(--font-display);
+      font-size: 18px;
+      color: var(--cream);
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.65);
+    }
+
+    .hud-val.gold { color: var(--gold); }
+    .hud-val.good { color: var(--good); }
+    .hud-val.warn { color: var(--warn); }
+    .hud-val.bad  { color: var(--bad); }
+
+    .integrity-bar {
+      width: 96px;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 244, 223, 0.14);
+      overflow: hidden;
+      margin-top: 3px;
+    }
+
+    .integrity-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #e86b54, #f6c453, #7bd67c);
+      transition: width 0.2s ease;
+    }
+
+    .wave-pill {
+      min-width: 165px;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 4px;
+      padding: 6px 12px;
+    }
+
+    .wave-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .wave-title {
+      font-family: var(--font-display);
+      font-size: 15px;
+      color: var(--gold);
+      letter-spacing: 0.02em;
+    }
+
+    .wave-timer {
+      font-size: 12px;
+      color: var(--cream);
+      opacity: 0.9;
+    }
+
+    .wave-progress {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 244, 223, 0.16);
+      overflow: hidden;
+    }
+
+    .wave-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #e68a3e, #f6c453);
+      border-radius: 999px;
+      transition: width 0.2s linear;
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0 12px;
+      border-radius: 12px;
+      border: 1.5px solid var(--plate-border);
+      background: var(--plate-bg);
+      color: var(--cream);
+      font-family: var(--font-display);
+      font-size: 14px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      box-shadow: 0 4px 12px rgba(18, 7, 3, 0.45);
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .icon-btn:hover, .icon-btn:focus-visible {
+      border-color: var(--gold);
+      background: rgba(74, 37, 20, 0.94);
+      outline: none;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* WEATHER BANNER */
+    .weather-wrap {
+      position: fixed;
+      top: max(68px, calc(env(safe-area-inset-top) + 60px));
+      left: 0;
+      right: 0;
+      display: flex;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 12;
+    }
+
+    .weather-banner {
+      background: rgba(45, 20, 12, 0.9);
+      border: 1.5px solid var(--gold);
+      border-radius: 999px;
+      padding: 6px 16px;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 6px 18px rgba(18, 7, 3, 0.55);
+      opacity: 0;
+      transform: translateY(-6px);
+      transition: opacity 0.25s ease, transform 0.25s ease, border-color 0.25s ease;
+      max-width: min(92vw, 620px);
+    }
+
+    .weather-banner.active {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .weather-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      box-shadow: 0 0 10px currentColor;
+    }
+
+    .weather-name {
+      font-family: var(--font-display);
+      font-size: 15px;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+    }
+
+    .weather-hint {
+      font-size: 12px;
+      color: var(--cream);
+      opacity: 0.92;
+      white-space: normal;
+    }
+
+    /* BOTTOM DOCK: Biome cards + Action bar */
+    .hud-bottom {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: 100%;
+      align-items: center;
+      transition: opacity 0.25s ease;
+    }
+
+    .biome-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      width: min(100%, 960px);
+      pointer-events: auto;
+    }
+
+    .biome-card {
+      background: var(--plate-bg);
+      border: 2px solid var(--plate-border);
+      border-radius: 14px;
+      padding: 7px 10px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      text-align: left;
+      color: var(--cream);
+      font-family: var(--font-body);
+      box-shadow: 0 4px 14px rgba(18, 7, 3, 0.45);
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+      min-height: 44px;
+    }
+
+    .biome-card:hover {
+      border-color: rgba(246, 196, 83, 0.75);
+    }
+
+    .biome-card.selected {
+      border-color: var(--gold);
+      background: rgba(74, 38, 19, 0.94);
+      box-shadow: 0 0 0 2px rgba(246, 196, 83, 0.28), 0 6px 18px rgba(18, 7, 3, 0.6);
+      transform: translateY(-2px);
+    }
+
+    .biome-card.danger {
+      border-color: var(--bad);
+      box-shadow: 0 0 14px rgba(240, 90, 101, 0.45);
+    }
+
+    .biome-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .biome-name {
+      font-family: var(--font-display);
+      font-size: 16px;
+      letter-spacing: 0.02em;
+      color: var(--cream);
+    }
+
+    .biome-badge {
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(255, 244, 223, 0.12);
+      color: var(--gold);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .biome-metrics {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 4px;
+    }
+
+    .metric {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .metric-k {
+      font-size: 10px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .metric-v {
+      font-family: var(--font-display);
+      font-size: 13px;
+      line-height: 1.05;
+    }
+
+    .mini-bar {
+      height: 4px;
+      width: 100%;
+      border-radius: 999px;
+      background: rgba(255, 244, 223, 0.14);
+      overflow: hidden;
+    }
+
+    .mini-bar > span {
+      display: block;
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.15s ease;
+    }
+
+    /* ACTION BAR */
+    .action-bar {
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+      gap: 8px;
+      width: min(100%, 960px);
+      pointer-events: auto;
+      flex-wrap: nowrap;
+    }
+
+    .action-btn {
+      flex: 1 1 0;
+      min-height: 52px;
+      min-width: 0;
+      background: linear-gradient(180deg, rgba(84, 43, 21, 0.94), rgba(51, 24, 12, 0.96));
+      border: 2px solid var(--plate-border);
+      border-radius: 14px;
+      padding: 6px 10px;
+      color: var(--cream);
+      font-family: var(--font-body);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      box-shadow: 0 4px 14px rgba(18, 7, 3, 0.5);
+      transition: transform 0.1s ease, border-color 0.15s ease, opacity 0.15s ease;
+      text-align: left;
+    }
+
+    .action-btn:hover:not(:disabled) {
+      border-color: var(--gold);
+      transform: translateY(-2px);
+    }
+
+    .action-btn:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    .action-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .action-main {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .action-title {
+      font-family: var(--font-display);
+      font-size: 15px;
+      color: var(--cream);
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+
+    .action-sub {
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.15;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .action-cost {
+      font-family: var(--font-display);
+      font-size: 14px;
+      color: var(--gold);
+      background: rgba(246, 196, 83, 0.14);
+      border: 1px solid rgba(246, 196, 83, 0.35);
+      border-radius: 10px;
+      padding: 3px 7px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* MODALS (Title / Upgrade / Game Over / Victory) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: radial-gradient(circle at 50% 45%, rgba(45, 20, 10, 0.38), rgba(24, 10, 5, 0.72));
+      backdrop-filter: blur(2px);
+      pointer-events: auto;
+      opacity: 1;
+      transition: opacity 0.25s ease;
+    }
+
+    .modal-backdrop.hidden {
+      opacity: 0;
+      pointer-events: none;
+      visibility: hidden;
+    }
+
+    .modal-card {
+      width: min(94vw, 680px);
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, rgba(64, 31, 16, 0.95), rgba(38, 18, 9, 0.97));
+      border: 2.5px solid var(--gold);
+      border-radius: 22px;
+      padding: 22px 24px;
+      box-shadow: 0 20px 55px rgba(10, 4, 1, 0.75);
+      text-align: center;
+    }
+
+    .title-kicker {
+      display: inline-block;
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--gold);
+      background: rgba(246, 196, 83, 0.14);
+      border: 1px solid rgba(246, 196, 83, 0.36);
+      border-radius: 999px;
+      padding: 4px 12px;
+      margin-bottom: 8px;
+    }
+
+    .title-heading {
+      font-family: var(--font-display);
+      font-size: clamp(32px, 5vw, 50px);
+      line-height: 1.04;
+      margin: 4px 0 8px;
+      color: var(--cream);
+      text-shadow: 0 4px 12px rgba(0, 0, 0, 0.65);
+    }
+
+    .title-heading span {
+      color: var(--gold);
+    }
+
+    .title-desc {
+      font-size: 14px;
+      line-height: 1.45;
+      color: #f3dfc2;
+      max-width: 540px;
+      margin: 0 auto 14px;
+    }
+
+    .cue-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin: 12px 0 18px;
+      text-align: left;
+    }
+
+    .cue-box {
+      background: rgba(255, 244, 223, 0.06);
+      border: 1px solid rgba(244, 199, 123, 0.28);
+      border-radius: 14px;
+      padding: 10px 12px;
+    }
+
+    .cue-title {
+      font-family: var(--font-display);
+      font-size: 15px;
+      color: var(--gold);
+      margin-bottom: 4px;
+    }
+
+    .cue-text {
+      font-size: 12px;
+      line-height: 1.35;
+      color: #ecd7ba;
+    }
+
+    .primary-btn {
+      min-height: 48px;
+      padding: 12px 28px;
+      border-radius: 14px;
+      border: 2px solid #ffe4a3;
+      background: linear-gradient(180deg, #f6c453, #d9822b);
+      color: #2b1307;
+      font-family: var(--font-display);
+      font-size: 20px;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(217, 130, 43, 0.45);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .primary-btn:hover {
+      filter: brightness(1.06);
+      transform: translateY(-2px);
+    }
+
+    .primary-btn:active {
+      transform: scale(0.97);
+    }
+
+    .secondary-btn {
+      min-height: 44px;
+      padding: 10px 20px;
+      border-radius: 12px;
+      border: 1.5px solid var(--plate-border);
+      background: rgba(255, 244, 223, 0.08);
+      color: var(--cream);
+      font-family: var(--font-display);
+      font-size: 16px;
+      cursor: pointer;
+      margin-left: 10px;
+    }
+
+    .secondary-btn:hover {
+      border-color: var(--gold);
+    }
+
+    /* UPGRADE CARDS */
+    .upgrade-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 14px;
+    }
+
+    .upgrade-card {
+      background: rgba(34, 15, 7, 0.88);
+      border: 2px solid var(--plate-border);
+      border-radius: 16px;
+      padding: 14px 12px;
+      text-align: left;
+      color: var(--cream);
+      font-family: var(--font-body);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .upgrade-card:hover {
+      border-color: var(--gold);
+      background: rgba(70, 34, 16, 0.94);
+      transform: translateY(-3px);
+    }
+
+    .upgrade-badge {
+      display: inline-block;
+      font-family: var(--font-display);
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(246, 196, 83, 0.16);
+      color: var(--gold);
+      align-self: flex-start;
+    }
+
+    .upgrade-name {
+      font-family: var(--font-display);
+      font-size: 18px;
+      line-height: 1.15;
+      color: var(--cream);
+    }
+
+    .upgrade-desc {
+      font-size: 12.5px;
+      line-height: 1.4;
+      color: #ecd7ba;
+    }
+
+    .upgrade-cta {
+      font-family: var(--font-display);
+      font-size: 14px;
+      color: var(--gold);
+      padding-top: 6px;
+      border-top: 1px solid rgba(244, 199, 123, 0.2);
+    }
+
+    .summary-stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin: 14px 0 18px;
+    }
+
+    .summary-box {
+      background: rgba(255, 244, 223, 0.07);
+      border: 1px solid rgba(244, 199, 123, 0.28);
+      border-radius: 12px;
+      padding: 10px;
+    }
+
+    .summary-val {
+      font-family: var(--font-display);
+      font-size: 24px;
+      color: var(--gold);
+    }
+
+    .summary-lbl {
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .control-hint {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 10px;
+    }
+
+    /* Compact / Mobile Landscape (e.g. 844x390) & Editor Pane (~820px) */
+    @media (max-height: 460px), (max-width: 860px) {
+      #ui-layer {
+        padding: 6px 10px;
+      }
+      .hud-pill {
+        padding: 4px 9px;
+        border-radius: 10px;
+        gap: 6px;
+      }
+      .hud-val { font-size: 15px; }
+      .hud-label { font-size: 9px; }
+      .wave-pill { min-width: 135px; padding: 4px 9px; }
+      .wave-title { font-size: 13px; }
+      .icon-btn { min-width: 40px; min-height: 40px; font-size: 13px; padding: 0 9px; }
+      .weather-wrap { top: 48px; }
+      .weather-banner { padding: 4px 12px; gap: 7px; }
+      .weather-name { font-size: 13px; }
+      .weather-hint { font-size: 11px; }
+      .biome-card { padding: 5px 8px; gap: 3px; }
+      .biome-name { font-size: 14px; }
+      .biome-badge { font-size: 10px; }
+      .metric-k { font-size: 9px; }
+      .metric-v { font-size: 12px; }
+      .action-btn { min-height: 44px; padding: 5px 8px; }
+      .action-title { font-size: 13px; }
+      .action-sub { display: none; }
+      .action-cost { font-size: 12px; padding: 2px 6px; }
+      .modal-card { padding: 14px 16px; }
+      .cue-grid { gap: 6px; margin: 8px 0 12px; }
+      .cue-box { padding: 7px 8px; }
+      .cue-text { font-size: 11px; }
+      .upgrade-grid { gap: 8px; }
+      .upgrade-card { padding: 10px; }
+      .upgrade-name { font-size: 15px; }
+      .upgrade-desc { font-size: 11px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-root"></div>
+
+  <div id="ui-layer">
+    <!-- TOP HUD -->
+    <div id="hud-top" class="hud-top hidden">
+      <div class="hud-cluster">
+        <div class="hud-pill" title="Overall Acid-Mantle Fortress Integrity">
+          <div class="hud-stat">
+            <span class="hud-label">Fortress Integrity</span>
+            <span id="hud-integrity" class="hud-val good">100%</span>
+            <div class="integrity-bar"><div id="hud-integrity-fill" class="integrity-fill"></div></div>
+          </div>
+        </div>
+        <div class="hud-pill" title="Bio-Energy (Sebum Nutrients) for deploying sentinels and treatments">
+          <div class="hud-stat">
+            <span class="hud-label">Bio-Energy</span>
+            <span id="hud-energy" class="hud-val gold">60</span>
+          </div>
+          <div class="hud-stat">
+            <span class="hud-label">Rate</span>
+            <span id="hud-income" class="hud-val" style="font-size:13px;color:#f3dfc2;">+4.5/s</span>
+          </div>
+        </div>
+        <div class="hud-pill">
+          <div class="hud-stat">
+            <span class="hud-label">Score</span>
+            <span id="hud-score" class="hud-val">0</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-cluster">
+        <div class="hud-pill wave-pill">
+          <div class="wave-row">
+            <span id="hud-wave-title" class="wave-title">Round 1 / 5</span>
+            <span id="hud-wave-time" class="wave-timer">0:36</span>
+          </div>
+          <div class="wave-progress"><div id="hud-wave-fill" class="wave-progress-fill"></div></div>
+        </div>
+        <button id="btn-pause" class="icon-btn" type="button" aria-label="Pause or resume game">Pause</button>
+        <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle audio mute">SFX On</button>
+      </div>
+    </div>
+
+    <!-- WEATHER ALERT BANNER -->
+    <div class="weather-wrap">
+      <div id="weather-banner" class="weather-banner">
+        <span id="weather-dot" class="weather-dot"></span>
+        <span id="weather-name" class="weather-name">Warm Acid-Mantle Calm</span>
+        <span id="weather-hint" class="weather-hint">Steady dermal balance</span>
+      </div>
+    </div>
+
+    <!-- BOTTOM DOCK: 3 BIOME CARDS + 4 ACTIONS -->
+    <div id="hud-bottom" class="hud-bottom hidden">
+      <div class="biome-strip" id="biome-strip">
+        <button type="button" class="biome-card selected" data-biome="forearm">
+          <div class="biome-head">
+            <span class="biome-name">Forearm</span>
+            <span class="biome-badge" data-field="sentinels">2/6 Flora</span>
+          </div>
+          <div class="biome-metrics">
+            <div class="metric"><span class="metric-k">pH</span><span class="metric-v" data-field="ph">5.0</span></div>
+            <div class="metric"><span class="metric-k">Sebum</span><span class="metric-v" data-field="sebum">75%</span><div class="mini-bar"><span data-bar="sebum" style="width:75%;background:#f5b841;"></span></div></div>
+            <div class="metric"><span class="metric-k">Flora</span><span class="metric-v" data-field="flora">55%</span><div class="mini-bar"><span data-bar="flora" style="width:55%;background:#7bd67c;"></span></div></div>
+            <div class="metric"><span class="metric-k">Mantle</span><span class="metric-v" data-field="mantle">78%</span><div class="mini-bar"><span data-bar="mantle" style="width:78%;background:#58c9b9;"></span></div></div>
+          </div>
+        </button>
+
+        <button type="button" class="biome-card" data-biome="palm">
+          <div class="biome-head">
+            <span class="biome-name">Palm</span>
+            <span class="biome-badge" data-field="sentinels">2/6 Flora</span>
+          </div>
+          <div class="biome-metrics">
+            <div class="metric"><span class="metric-k">pH</span><span class="metric-v" data-field="ph">5.1</span></div>
+            <div class="metric"><span class="metric-k">Sebum</span><span class="metric-v" data-field="sebum">70%</span><div class="mini-bar"><span data-bar="sebum" style="width:70%;background:#f5b841;"></span></div></div>
+            <div class="metric"><span class="metric-k">Flora</span><span class="metric-v" data-field="flora">52%</span><div class="mini-bar"><span data-bar="flora" style="width:52%;background:#7bd67c;"></span></div></div>
+            <div class="metric"><span class="metric-k">Mantle</span><span class="metric-v" data-field="mantle">76%</span><div class="mini-bar"><span data-bar="mantle" style="width:76%;background:#58c9b9;"></span></div></div>
+          </div>
+        </button>
+
+        <button type="button" class="biome-card" data-biome="scalp">
+          <div class="biome-head">
+            <span class="biome-name">Scalp</span>
+            <span class="biome-badge" data-field="sentinels">2/7 Flora</span>
+          </div>
+          <div class="biome-metrics">
+            <div class="metric"><span class="metric-k">pH</span><span class="metric-v" data-field="ph">5.0</span></div>
+            <div class="metric"><span class="metric-k">Sebum</span><span class="metric-v" data-field="sebum">82%</span><div class="mini-bar"><span data-bar="sebum" style="width:82%;background:#f5b841;"></span></div></div>
+            <div class="metric"><span class="metric-k">Flora</span><span class="metric-v" data-field="flora">58%</span><div class="mini-bar"><span data-bar="flora" style="width:58%;background:#7bd67c;"></span></div></div>
+            <div class="metric"><span class="metric-k">Mantle</span><span class="metric-v" data-field="mantle">80%</span><div class="mini-bar"><span data-bar="mantle" style="width:80%;background:#58c9b9;"></span></div></div>
+          </div>
+        </button>
+      </div>
+
+      <div class="action-bar">
+        <button type="button" class="action-btn" id="act-sentinel" data-action="sentinel">
+          <div class="action-main">
+            <span class="action-title">Seed Sentinel</span>
+            <span class="action-sub">Spawn S. epidermidis ally</span>
+          </div>
+          <span class="action-cost" id="cost-sentinel">20 Bio</span>
+        </button>
+        <button type="button" class="action-btn" id="act-lipid" data-action="lipid">
+          <div class="action-main">
+            <span class="action-title">Lipid Barrier</span>
+            <span class="action-sub">+Sebum &amp; Wash shield</span>
+          </div>
+          <span class="action-cost" id="cost-lipid">24 Bio</span>
+        </button>
+        <button type="button" class="action-btn" id="act-ph" data-action="ph">
+          <div class="action-main">
+            <span class="action-title">Balance pH</span>
+            <span class="action-sub">Restore pH 4.5–5.5</span>
+          </div>
+          <span class="action-cost" id="cost-ph">14 Bio</span>
+        </button>
+        <button type="button" class="action-btn" id="act-shield" data-action="shield">
+          <div class="action-main">
+            <span class="action-title">Enzyme Shield</span>
+            <span class="action-sub">Repel storms &amp; breaches</span>
+          </div>
+          <span class="action-cost" id="cost-shield">34 Bio</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TITLE OVERLAY -->
+  <div id="modal-title" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="title-kicker">Living Dermal Ecosystem Defense</div>
+      <h1 class="title-heading">Acid-Mantle <span>Fortress</span></h1>
+      <p class="title-desc">
+        Your skin is a warm, salty, mildly acidic desert patrolled by friendly
+        <strong>Staphylococcus epidermidis</strong> sentinels. Protect the
+        <strong>Forearm</strong>, <strong>Palm</strong>, and <strong>Scalp</strong>
+        from fungal blooms, rogue bacteria, and harsh weather shifts!
+      </p>
+      <div class="cue-grid">
+        <div class="cue-box">
+          <div class="cue-title">1. Guard pH 4.5–5.5</div>
+          <div class="cue-text">Keep each biome mildly acidic and rich in Sebum so your Acid Mantle stays strong.</div>
+        </div>
+        <div class="cue-box">
+          <div class="cue-title">2. Crowd Out Invaders</div>
+          <div class="cue-text">Seed friendly sentinels to repel storms. Breaches knock sentinels back and drop defenses!</div>
+        </div>
+        <div class="cue-box">
+          <div class="cue-title">3. Weather &amp; Upgrades</div>
+          <div class="cue-text">Brace for UV Heat, Sweat Downpours, and Chemical Wash Tides. Upgrade between rounds.</div>
+        </div>
+      </div>
+      <button id="btn-start" class="primary-btn" type="button">Defend the Fortress</button>
+      <div id="title-control-hint" class="control-hint">Click a biome (or Q/W/E) &amp; trigger treatments (1–4)</div>
+    </div>
+  </div>
+
+  <!-- BETWEEN-ROUND UPGRADE MODAL -->
+  <div id="modal-upgrade" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="title-kicker" id="upgrade-kicker">Round 1 Cleared!</div>
+      <h2 class="title-heading" style="font-size:clamp(26px,4vw,38px);">Evolve Your <span>Living Armor</span></h2>
+      <p class="title-desc" style="margin-bottom:6px;">Choose an ecosystem adaptation before the next storm hits.</p>
+      <div id="upgrade-grid" class="upgrade-grid"></div>
+    </div>
+  </div>
+
+  <!-- GAME OVER / VICTORY MODAL -->
+  <div id="modal-end" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div id="end-kicker" class="title-kicker">Ecosystem Report</div>
+      <h2 id="end-heading" class="title-heading" style="font-size:clamp(28px,4.5vw,42px);">Barrier <span>Breached</span></h2>
+      <p id="end-desc" class="title-desc">Harsh storms overwhelmed the lipid barrier.</p>
+      <div class="summary-stats">
+        <div class="summary-box">
+          <div id="end-score" class="summary-val">0</div>
+          <div class="summary-lbl">Score</div>
+        </div>
+        <div class="summary-box">
+          <div id="end-repelled" class="summary-val">0</div>
+          <div class="summary-lbl">Invaders Repelled</div>
+        </div>
+        <div class="summary-box">
+          <div id="end-rounds" class="summary-val">1</div>
+          <div class="summary-lbl">Rounds Survived</div>
+        </div>
+      </div>
+      <div>
+        <button id="btn-restart" class="primary-btn" type="button">Play Again</button>
+        <button id="btn-endless" class="secondary-btn" type="button" style="display:none;">Continue Endless</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

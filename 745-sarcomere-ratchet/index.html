@@ -1,0 +1,963 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Sarcomere Ratchet</title>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #0c0d1f;
+      --panel-bg: rgba(13, 17, 38, 0.88);
+      --panel-border: rgba(56, 224, 255, 0.34);
+      --cyan: #38e0ff;
+      --teal: #2ee6b8;
+      --coral: #ff6b4a;
+      --amber: #ffbe3d;
+      --violet: #b66cff;
+      --text-main: #f2f7ff;
+      --text-dim: #9fb4d4;
+      --safe-top: max(12px, env(safe-area-inset-top, 12px));
+      --safe-right: max(14px, env(safe-area-inset-right, 14px));
+      --safe-bottom: max(12px, env(safe-area-inset-bottom, 12px));
+      --safe-left: max(14px, env(safe-area-inset-left, 14px));
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+    }
+
+    #game-root {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      z-index: 1;
+    }
+
+    #game-root canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Creeping desaturated fatigue tint driven by lactic acid level */
+    #fatigue-tint {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      backdrop-filter: saturate(1) contrast(1);
+      -webkit-backdrop-filter: saturate(1) contrast(1);
+      background: radial-gradient(circle at 50% 50%, transparent 45%, rgba(62, 54, 78, 0) 100%);
+      transition: backdrop-filter 140ms linear, background 140ms linear;
+    }
+
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ================= HUD ================= */
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+    }
+
+    .hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      padding-left: 44px; /* Keep clear of top-left host Play menu on phones */
+      flex-wrap: wrap;
+    }
+
+    .hud-meters {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .meter-card {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 6px 10px;
+      min-width: 138px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+    }
+
+    .meter-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      margin-bottom: 4px;
+      gap: 8px;
+    }
+
+    .meter-label {
+      color: var(--text-dim);
+      text-transform: uppercase;
+    }
+
+    .meter-val {
+      color: var(--text-main);
+    }
+
+    .meter-track {
+      height: 8px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.1);
+      overflow: hidden;
+    }
+
+    .meter-fill {
+      height: 100%;
+      width: 50%;
+      border-radius: 99px;
+      transition: width 80ms linear;
+    }
+
+    .fill-atp {
+      background: linear-gradient(90deg, #ff9d2e, #ffe066);
+      box-shadow: 0 0 8px rgba(255, 190, 61, 0.7);
+    }
+
+    .fill-lactate {
+      background: linear-gradient(90deg, #7f5af0, #d46bff);
+      box-shadow: 0 0 8px rgba(182, 108, 255, 0.7);
+    }
+
+    .fill-progress {
+      background: linear-gradient(90deg, #2ee6b8, #38e0ff);
+      box-shadow: 0 0 8px rgba(56, 224, 255, 0.7);
+    }
+
+    .hud-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pill-badge {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+    }
+
+    .pill-badge .accent {
+      color: var(--cyan);
+    }
+
+    .pill-badge .gold {
+      color: var(--amber);
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      color: var(--text-main);
+      border-radius: 10px;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0 12px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.1s, border-color 0.15s, background 0.15s;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--cyan);
+      background: rgba(24, 34, 72, 0.95);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Alert Banner in upper-middle safe track */
+    #hud-alert {
+      width: fit-content;
+      max-width: calc(100vw - 32px);
+      margin: 8px auto 0;
+      padding: 6px 18px;
+      border-radius: 99px;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      background: rgba(22, 16, 44, 0.92);
+      border: 1.5px solid var(--amber);
+      color: var(--amber);
+      box-shadow: 0 0 20px rgba(255, 190, 61, 0.35);
+      opacity: 0;
+      transform: translateY(-6px);
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      text-align: center;
+    }
+
+    #hud-alert.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    #hud-alert.alert-lactate {
+      border-color: var(--violet);
+      color: #e4b8ff;
+      box-shadow: 0 0 22px rgba(182, 108, 255, 0.45);
+    }
+
+    #hud-alert.alert-atp {
+      border-color: var(--coral);
+      color: #ffb199;
+      box-shadow: 0 0 22px rgba(255, 107, 74, 0.5);
+    }
+
+    #hud-alert.alert-good {
+      border-color: var(--teal);
+      color: var(--teal);
+      box-shadow: 0 0 18px rgba(46, 230, 184, 0.4);
+    }
+
+    /* Bottom Action Bar */
+    .hud-bottom {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .action-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .action-btn {
+      pointer-events: auto;
+      min-height: 50px;
+      min-width: 120px;
+      padding: 8px 16px;
+      border-radius: 12px;
+      border: 2px solid var(--cyan);
+      background: linear-gradient(180deg, rgba(20, 48, 84, 0.92), rgba(10, 22, 48, 0.94));
+      color: var(--text-main);
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1.15;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+      transition: transform 0.08s, box-shadow 0.15s, border-color 0.15s, opacity 0.15s;
+    }
+
+    .action-btn:active {
+      transform: scale(0.95);
+    }
+
+    .action-btn .sub {
+      font-size: 11px;
+      font-weight: 400;
+      color: var(--text-dim);
+      margin-top: 2px;
+    }
+
+    .action-btn.btn-pull {
+      min-width: 152px;
+      border-color: var(--cyan);
+      background: linear-gradient(180deg, rgba(20, 96, 130, 0.94), rgba(12, 42, 74, 0.96));
+      box-shadow: 0 0 18px rgba(56, 224, 255, 0.35);
+    }
+
+    .action-btn.btn-flush {
+      border-color: var(--teal);
+    }
+
+    .action-btn.btn-stabilize {
+      border-color: var(--amber);
+    }
+
+    .action-btn.urgent {
+      animation: pulseUrgent 0.55s ease-in-out infinite alternate;
+      border-color: var(--coral);
+      background: linear-gradient(180deg, rgba(145, 42, 34, 0.94), rgba(74, 18, 22, 0.96));
+    }
+
+    .action-btn.cooldown {
+      opacity: 0.52;
+    }
+
+    @keyframes pulseUrgent {
+      from { box-shadow: 0 0 8px rgba(255, 107, 74, 0.4); transform: scale(1); }
+      to { box-shadow: 0 0 22px rgba(255, 190, 61, 0.85); transform: scale(1.04); }
+    }
+
+    .hint-strip {
+      background: rgba(10, 14, 32, 0.78);
+      border: 1px solid rgba(159, 180, 212, 0.25);
+      border-radius: 10px;
+      padding: 6px 12px;
+      font-size: 12px;
+      color: var(--text-dim);
+      text-align: center;
+      max-width: 340px;
+    }
+
+    /* ================= OVERLAY SCREENS (TITLE / UPGRADE / SUMMARY) ================= */
+    .overlay-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+      background: radial-gradient(circle at 50% 45%, rgba(12, 16, 42, 0.52), rgba(7, 8, 20, 0.82));
+      overflow-y: auto;
+    }
+
+    .modal-card {
+      width: min(860px, 100%);
+      max-height: calc(100dvh - 24px);
+      overflow-y: auto;
+      background: rgba(12, 16, 38, 0.92);
+      border: 1.5px solid rgba(56, 224, 255, 0.42);
+      border-radius: 18px;
+      padding: 20px 24px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.65), 0 0 32px rgba(56, 224, 255, 0.14);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .title-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .game-title {
+      margin: 0;
+      font-size: clamp(26px, 4vw, 40px);
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      background: linear-gradient(90deg, #38e0ff, #2ee6b8 48%, #ffbe3d 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-transform: uppercase;
+      line-height: 1.05;
+    }
+
+    .game-subtitle {
+      margin: 4px 0 0;
+      font-size: 14px;
+      color: var(--text-dim);
+    }
+
+    /* Fiber Mix Tuner */
+    .tuner-box {
+      background: rgba(20, 27, 58, 0.72);
+      border: 1px solid rgba(56, 224, 255, 0.25);
+      border-radius: 12px;
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .tuner-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .tuner-slow { color: var(--teal); }
+    .tuner-fast { color: var(--coral); }
+
+    input[type="range"].fiber-slider {
+      width: 100%;
+      height: 10px;
+      appearance: none;
+      -webkit-appearance: none;
+      border-radius: 99px;
+      background: linear-gradient(90deg, #2ee6b8 0%, #38e0ff 50%, #ff6b4a 100%);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"].fiber-slider::-webkit-slider-thumb {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 3px solid #0c0d1f;
+      box-shadow: 0 0 12px rgba(56, 224, 255, 0.9);
+      cursor: pointer;
+    }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .mini-stat {
+      background: rgba(10, 14, 32, 0.65);
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-size: 12px;
+    }
+
+    .mini-stat-label {
+      display: flex;
+      justify-content: space-between;
+      color: var(--text-dim);
+      margin-bottom: 4px;
+      font-weight: 700;
+    }
+
+    .mini-stat-bar {
+      height: 5px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+    }
+
+    .mini-stat-fill {
+      height: 100%;
+      border-radius: 99px;
+      background: var(--cyan);
+    }
+
+    /* Challenge Cards */
+    .challenge-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .challenge-card {
+      background: rgba(18, 25, 54, 0.78);
+      border: 1.5px solid rgba(159, 180, 212, 0.28);
+      border-radius: 12px;
+      padding: 12px;
+      text-align: left;
+      color: var(--text-main);
+      font-family: inherit;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: border-color 0.15s, transform 0.12s, background 0.15s;
+    }
+
+    .challenge-card:hover {
+      border-color: var(--cyan);
+      transform: translateY(-2px);
+    }
+
+    .challenge-card.selected {
+      border-color: var(--amber);
+      background: rgba(34, 42, 82, 0.95);
+      box-shadow: 0 0 18px rgba(255, 190, 61, 0.28);
+    }
+
+    .challenge-tag {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--cyan);
+    }
+
+    .challenge-name {
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+
+    .challenge-desc {
+      font-size: 12px;
+      color: var(--text-dim);
+      line-height: 1.35;
+    }
+
+    .challenge-rec {
+      margin-top: auto;
+      padding-top: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--amber);
+    }
+
+    /* Buttons */
+    .cta-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .primary-btn {
+      min-height: 48px;
+      padding: 10px 28px;
+      border-radius: 12px;
+      border: 2px solid #7ef4ff;
+      background: linear-gradient(135deg, #1bc5e8, #22b89a);
+      color: #071020;
+      font-family: inherit;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 0 22px rgba(56, 224, 255, 0.4);
+      transition: transform 0.1s, filter 0.15s;
+    }
+
+    .primary-btn:hover {
+      filter: brightness(1.08);
+    }
+
+    .primary-btn:active {
+      transform: scale(0.96);
+    }
+
+    .secondary-btn {
+      min-height: 46px;
+      padding: 10px 18px;
+      border-radius: 12px;
+      border: 1.5px solid var(--panel-border);
+      background: rgba(20, 28, 60, 0.85);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    .secondary-btn:hover {
+      border-color: var(--cyan);
+    }
+
+    /* Upgrade Lab */
+    .upgrade-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .upgrade-card {
+      background: rgba(18, 25, 54, 0.82);
+      border: 1.5px solid rgba(56, 224, 255, 0.3);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .upgrade-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .upgrade-level {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--teal);
+    }
+
+    .upgrade-desc {
+      font-size: 12px;
+      color: var(--text-dim);
+      line-height: 1.35;
+      flex: 1;
+    }
+
+    .upgrade-buy {
+      margin-top: 4px;
+      min-height: 44px;
+      border-radius: 10px;
+      border: 1.5px solid var(--amber);
+      background: rgba(255, 190, 61, 0.16);
+      color: var(--amber);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .upgrade-buy:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      border-color: rgba(159, 180, 212, 0.3);
+      color: var(--text-dim);
+    }
+
+    .summary-stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .summary-tile {
+      background: rgba(18, 25, 54, 0.8);
+      border: 1px solid rgba(56, 224, 255, 0.25);
+      border-radius: 10px;
+      padding: 10px;
+      text-align: center;
+    }
+
+    .summary-tile .k {
+      font-size: 11px;
+      color: var(--text-dim);
+      text-transform: uppercase;
+    }
+
+    .summary-tile .v {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--cyan);
+      margin-top: 2px;
+    }
+
+    /* Compact phone landscape responsiveness (844x390 etc.) */
+    @media (max-height: 460px) {
+      .modal-card {
+        padding: 10px 14px;
+        gap: 6px;
+        max-height: calc(100dvh - 16px);
+      }
+      .game-title {
+        font-size: 22px;
+      }
+      .game-subtitle {
+        display: none;
+      }
+      .tuner-box {
+        padding: 6px 10px;
+        gap: 5px;
+      }
+      .tuner-top {
+        font-size: 12px;
+      }
+      .stat-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 6px;
+      }
+      .mini-stat {
+        padding: 4px 6px;
+        font-size: 11px;
+      }
+      .challenge-grid, .upgrade-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 6px;
+      }
+      .challenge-card, .upgrade-card {
+        padding: 7px 9px;
+        gap: 3px;
+      }
+      .challenge-name {
+        font-size: 13px;
+      }
+      .challenge-desc {
+        display: none;
+      }
+      .upgrade-desc {
+        font-size: 11px;
+        line-height: 1.2;
+      }
+      .primary-btn, .secondary-btn {
+        min-height: 44px;
+        padding: 8px 18px;
+        font-size: 14px;
+      }
+      .meter-card {
+        min-width: 112px;
+        padding: 4px 8px;
+      }
+      .hint-strip {
+        display: none;
+      }
+      .action-btn {
+        min-height: 44px;
+        min-width: 104px;
+        padding: 6px 10px;
+        font-size: 13px;
+      }
+      .summary-stats {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 6px;
+      }
+      .summary-tile {
+        padding: 6px;
+      }
+      .summary-tile .v {
+        font-size: 16px;
+      }
+    }
+
+    @media (max-width: 760px) and (min-height: 461px) {
+      .stat-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .summary-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 560px) {
+      .challenge-grid, .upgrade-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-root"></div>
+  <div id="fatigue-tint"></div>
+
+  <div id="ui-layer">
+    <!-- Active Gameplay HUD -->
+    <div id="hud" class="hidden">
+      <div>
+        <div class="hud-top">
+          <div class="hud-meters">
+            <div class="meter-card">
+              <div class="meter-head">
+                <span class="meter-label">ATP Energy</span>
+                <span class="meter-val" id="hud-atp-val">100%</span>
+              </div>
+              <div class="meter-track"><div class="meter-fill fill-atp" id="hud-atp-fill"></div></div>
+            </div>
+            <div class="meter-card">
+              <div class="meter-head">
+                <span class="meter-label">Lactic Acid</span>
+                <span class="meter-val" id="hud-lactate-val">0%</span>
+              </div>
+              <div class="meter-track"><div class="meter-fill fill-lactate" id="hud-lactate-fill"></div></div>
+            </div>
+            <div class="meter-card" style="min-width: 162px;">
+              <div class="meter-head">
+                <span class="meter-label" id="hud-prog-label">42km Trek</span>
+                <span class="meter-val" id="hud-prog-val">0.0 / 42.0 km</span>
+              </div>
+              <div class="meter-track"><div class="meter-fill fill-progress" id="hud-prog-fill"></div></div>
+            </div>
+          </div>
+
+          <div class="hud-right">
+            <div class="pill-badge">
+              <span>MIX</span>
+              <span class="accent" id="hud-mix-val">50/50</span>
+            </div>
+            <div class="pill-badge">
+              <span>SYNC</span>
+              <span class="gold" id="hud-combo-val">x0</span>
+            </div>
+            <div class="pill-badge">
+              <span>BIO-PTS</span>
+              <span class="gold" id="hud-score-val">0</span>
+            </div>
+            <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle Audio">SFX ON</button>
+            <button id="btn-menu" class="icon-btn" type="button" aria-label="Setup Menu">LAB</button>
+          </div>
+        </div>
+
+        <div id="hud-alert">CALCIUM SYNC READY</div>
+      </div>
+
+      <div class="hud-bottom">
+        <div class="action-group">
+          <button id="btn-stabilize" class="action-btn btn-stabilize" type="button">
+            <span>ATP BOOST</span>
+            <span class="sub" id="sub-stabilize">[Q / A]</span>
+          </button>
+          <button id="btn-flush" class="action-btn btn-flush" type="button">
+            <span>FLUSH LACTATE</span>
+            <span class="sub" id="sub-flush">[E / D]</span>
+          </button>
+        </div>
+
+        <div class="hint-strip" id="hud-hint">
+          SPACE / CLICK on cyan pulse ring to ratchet forward
+        </div>
+
+        <div class="action-group">
+          <button id="btn-pull" class="action-btn btn-pull" type="button">
+            <span>CALCIUM PULL</span>
+            <span class="sub" id="sub-pull">[SPACE / TAP]</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Title & Coach Setup Overlay -->
+    <div id="overlay-title" class="overlay-backdrop">
+      <div class="modal-card">
+        <div class="title-header">
+          <div>
+            <h1 class="game-title">Sarcomere Ratchet</h1>
+            <p class="game-subtitle">Tune your muscle-fiber mix &amp; synchronize Ca²⁺ myosin ratchets across sliding actin filaments.</p>
+          </div>
+          <div class="pill-badge">
+            <span>BIO-POINTS</span>
+            <span class="gold" id="title-biopoints">0</span>
+          </div>
+        </div>
+
+        <div class="tuner-box">
+          <div class="tuner-top">
+            <span class="tuner-slow">Slow-Twitch (Type I): <span id="mix-slow-pct">50%</span></span>
+            <span style="color: var(--text-dim); font-size: 12px;">FIBER MIX TUNER</span>
+            <span class="tuner-fast">Fast-Twitch (Type II): <span id="mix-fast-pct">50%</span></span>
+          </div>
+          <input id="fiber-slider" class="fiber-slider" type="range" min="0" max="100" step="5" value="35">
+          <div class="stat-grid">
+            <div class="mini-stat">
+              <div class="mini-stat-label"><span>Power</span><span id="stat-power-val">65</span></div>
+              <div class="mini-stat-bar"><div class="mini-stat-fill" id="stat-power-bar" style="background: var(--coral);"></div></div>
+            </div>
+            <div class="mini-stat">
+              <div class="mini-stat-label"><span>Endurance</span><span id="stat-endur-val">75</span></div>
+              <div class="mini-stat-bar"><div class="mini-stat-fill" id="stat-endur-bar" style="background: var(--teal);"></div></div>
+            </div>
+            <div class="mini-stat">
+              <div class="mini-stat-label"><span>ATP Regen</span><span id="stat-atp-val">70</span></div>
+              <div class="mini-stat-bar"><div class="mini-stat-fill" id="stat-atp-bar" style="background: var(--amber);"></div></div>
+            </div>
+            <div class="mini-stat">
+              <div class="mini-stat-label"><span>Precision</span><span id="stat-prec-val">70</span></div>
+              <div class="mini-stat-bar"><div class="mini-stat-fill" id="stat-prec-bar" style="background: var(--cyan);"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="challenge-grid" id="challenge-grid"></div>
+
+        <div class="cta-row">
+          <button id="btn-open-upgrades" class="secondary-btn" type="button">Upgrade Lab</button>
+          <button id="btn-start" class="primary-btn" type="button">Start Trial</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Between-Round Upgrade Lab & Summary Overlay -->
+    <div id="overlay-summary" class="overlay-backdrop hidden">
+      <div class="modal-card">
+        <div class="title-header">
+          <div>
+            <h2 class="game-title" id="summary-heading" style="font-size: clamp(22px, 3.2vw, 32px);">Trial Complete</h2>
+            <p class="game-subtitle" id="summary-sub">Sarcomere telemetry recorded. Upgrade cellular systems below.</p>
+          </div>
+          <div class="pill-badge">
+            <span>BIO-POINTS</span>
+            <span class="gold" id="summary-biopoints">0</span>
+          </div>
+        </div>
+
+        <div class="summary-stats" id="summary-stats">
+          <div class="summary-tile"><div class="k">Progress</div><div class="v" id="sum-progress">100%</div></div>
+          <div class="summary-tile"><div class="k">Perfect Syncs</div><div class="v" id="sum-syncs">0</div></div>
+          <div class="summary-tile"><div class="k">Peak Lactate</div><div class="v" id="sum-lactate">0%</div></div>
+          <div class="summary-tile"><div class="k">Bio-Pts Earned</div><div class="v" id="sum-earned" style="color: var(--amber);">+0</div></div>
+        </div>
+
+        <div class="upgrade-grid" id="upgrade-grid"></div>
+
+        <div class="cta-row">
+          <button id="btn-back-setup" class="secondary-btn" type="button">Change Mix / Trial</button>
+          <button id="btn-retry" class="primary-btn" type="button">Run Again</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

@@ -1,0 +1,789 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Host Defense: Outbreak</title>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #061322;
+      --bg-panel: #0b1f36;
+      --border-subtle: rgba(72, 219, 251, 0.22);
+      --cyan: #22e3f6;
+      --coral: #ff5e78;
+      --amber: #ffb830;
+      --magenta: #f056d8;
+      --lime: #47f096;
+      --text-main: #eef7ff;
+      --text-muted: #8fb4d4;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', system-ui, sans-serif;
+    }
+
+    #app {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    }
+
+    /* TOP HUD BAR */
+    #top-hud {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 14px;
+      background: linear-gradient(180deg, rgba(8, 22, 40, 0.96) 0%, rgba(7, 18, 34, 0.9) 100%);
+      border-bottom: 1px solid var(--border-subtle);
+      z-index: 10;
+      flex-wrap: nowrap;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .hud-badge {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      background: rgba(15, 38, 66, 0.85);
+      border: 1px solid rgba(34, 227, 246, 0.28);
+      border-radius: 10px;
+      padding: 4px 10px;
+      min-width: 78px;
+    }
+
+    .hud-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      line-height: 1.1;
+    }
+
+    .hud-value {
+      font-family: 'Space Mono', monospace;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--cyan);
+      line-height: 1.25;
+      white-space: nowrap;
+    }
+
+    .meter-box {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 135px;
+      flex: 1 1 155px;
+      max-width: 220px;
+    }
+
+    .meter-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 6px;
+    }
+
+    .meter-val {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--lime);
+    }
+
+    .meter-track {
+      width: 100%;
+      height: 10px;
+      background: rgba(4, 12, 24, 0.9);
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .meter-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 999px;
+      transition: width 120ms linear, background-color 200ms ease;
+      background: var(--lime);
+      box-shadow: 0 0 10px currentColor;
+    }
+
+    .hud-btn {
+      min-width: 44px;
+      min-height: 36px;
+      padding: 6px 11px;
+      border-radius: 10px;
+      border: 1px solid rgba(34, 227, 246, 0.35);
+      background: rgba(15, 38, 66, 0.88);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: transform 80ms ease, background 150ms ease, border-color 150ms ease;
+    }
+
+    .hud-btn:active {
+      transform: scale(0.95);
+    }
+
+    .hud-btn.muted {
+      border-color: rgba(255, 94, 120, 0.45);
+      color: var(--coral);
+    }
+
+    /* CANVAS CONTAINER */
+    #canvas-wrap {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+      overflow: hidden;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    /* BOTTOM GESTURE & SUMMON BAR */
+    #gesture-bar {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 12px;
+      background: linear-gradient(0deg, rgba(6, 17, 32, 0.98) 0%, rgba(9, 24, 44, 0.92) 100%);
+      border-top: 1px solid var(--border-subtle);
+      z-index: 10;
+    }
+
+    .gesture-list {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1 1 auto;
+      justify-content: center;
+      flex-wrap: nowrap;
+      min-width: 0;
+    }
+
+    .unit-btn {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 5px 11px;
+      border-radius: 12px;
+      border: 1.5px solid rgba(143, 180, 212, 0.25);
+      background: rgba(14, 34, 58, 0.9);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+      cursor: pointer;
+      transition: transform 90ms ease, border-color 140ms ease, box-shadow 140ms ease, background 140ms ease;
+      flex: 1 1 0;
+      max-width: 235px;
+      min-width: 0;
+    }
+
+    .unit-btn:active {
+      transform: scale(0.96);
+    }
+
+    .unit-btn.active {
+      border-color: var(--btn-accent, var(--cyan));
+      background: rgba(24, 58, 92, 0.96);
+      box-shadow: 0 0 14px color-mix(in srgb, var(--btn-accent, var(--cyan)) 40%, transparent);
+    }
+
+    .unit-btn.on-cooldown {
+      opacity: 0.62;
+    }
+
+    .unit-glyph {
+      width: 28px;
+      height: 28px;
+      flex: 0 0 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      background: rgba(6, 17, 32, 0.8);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .unit-meta {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      min-width: 0;
+      text-align: left;
+    }
+
+    .unit-name {
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.15;
+      color: var(--text-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+
+    .unit-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.15;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+
+    .unit-key {
+      position: absolute;
+      top: 3px;
+      right: 6px;
+      font-family: 'Space Mono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-muted);
+      opacity: 0.8;
+    }
+
+    .atp-pill {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-width: 78px;
+      padding: 4px 10px;
+      border-radius: 10px;
+      background: rgba(14, 34, 58, 0.92);
+      border: 1px solid rgba(71, 240, 150, 0.35);
+    }
+
+    .atp-pill .hud-value {
+      color: var(--lime);
+      font-size: 15px;
+    }
+
+    /* WAVE BANNER */
+    #wave-banner {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -62%) scale(0.96);
+      padding: 8px 22px;
+      border-radius: 999px;
+      background: rgba(8, 24, 44, 0.96);
+      border: 1.5px solid var(--cyan);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.65), 0 0 22px rgba(34, 227, 246, 0.42);
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-main);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 220ms ease, transform 220ms ease;
+      z-index: 20;
+      white-space: nowrap;
+    }
+
+    #wave-banner.visible {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    #wave-banner.alert {
+      border-color: var(--coral);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.65), 0 0 22px rgba(255, 94, 120, 0.45);
+      color: #ffd6de;
+    }
+
+    /* OVERLAYS (TITLE / VICTORY / DEFEAT) */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 42%, rgba(8, 25, 46, 0.72) 0%, rgba(4, 11, 22, 0.88) 100%);
+      backdrop-filter: blur(5px);
+      -webkit-backdrop-filter: blur(5px);
+      z-index: 50;
+      transition: opacity 240ms ease, visibility 240ms ease;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .modal-card {
+      width: min(640px, 94vw);
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: linear-gradient(160deg, rgba(13, 34, 59, 0.96) 0%, rgba(7, 19, 36, 0.98) 100%);
+      border: 1.5px solid rgba(34, 227, 246, 0.4);
+      border-radius: 20px;
+      padding: 26px 28px;
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.65), 0 0 36px rgba(34, 227, 246, 0.16);
+      text-align: center;
+    }
+
+    .modal-eyebrow {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      background: rgba(34, 227, 246, 0.12);
+      border: 1px solid rgba(34, 227, 246, 0.3);
+      border-radius: 999px;
+      padding: 4px 12px;
+      margin-bottom: 10px;
+    }
+
+    .modal-title {
+      margin: 0 0 8px 0;
+      font-size: clamp(26px, 4.5vw, 42px);
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      line-height: 1.08;
+      background: linear-gradient(90deg, #ffffff 0%, #7bf2ff 55%, #47f096 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .modal-title.defeat {
+      background: linear-gradient(90deg, #ffffff 0%, #ff8ca0 55%, #ff5e78 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .modal-desc {
+      margin: 0 auto 18px auto;
+      max-width: 520px;
+      font-size: 14px;
+      line-height: 1.48;
+      color: #c5dff5;
+    }
+
+    .brief-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 18px;
+      text-align: left;
+    }
+
+    .brief-item {
+      background: rgba(7, 19, 35, 0.8);
+      border: 1px solid rgba(143, 180, 212, 0.2);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+
+    .brief-item strong {
+      display: block;
+      font-size: 13px;
+      margin-bottom: 2px;
+      color: var(--item-accent, var(--cyan));
+    }
+
+    .brief-item span {
+      display: block;
+      font-size: 12px;
+      line-height: 1.35;
+      color: var(--text-muted);
+    }
+
+    .primary-cta {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      min-height: 48px;
+      padding: 12px 30px;
+      border-radius: 14px;
+      border: none;
+      background: linear-gradient(135deg, #22e3f6 0%, #47f096 100%);
+      color: #041524;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(34, 227, 246, 0.38);
+      transition: transform 90ms ease, filter 150ms ease;
+    }
+
+    .primary-cta:hover {
+      filter: brightness(1.08);
+    }
+
+    .primary-cta:active {
+      transform: scale(0.96);
+    }
+
+    .secondary-cta {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 10px 22px;
+      border-radius: 12px;
+      border: 1.5px solid rgba(34, 227, 246, 0.45);
+      background: rgba(15, 38, 66, 0.9);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    .cta-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin: 14px 0 20px 0;
+    }
+
+    .stat-card {
+      background: rgba(7, 19, 35, 0.85);
+      border: 1px solid rgba(34, 227, 246, 0.24);
+      border-radius: 12px;
+      padding: 10px 8px;
+    }
+
+    .stat-card .hud-value {
+      font-size: 20px;
+    }
+
+    .hint-line {
+      margin-top: 12px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* COMPACT / MOBILE LANDSCAPE & NARROW VIEWPORTS */
+    @media (max-width: 900px) {
+      #top-hud {
+        padding: 5px 8px;
+        gap: 6px;
+      }
+      .hud-badge {
+        padding: 3px 7px;
+        min-width: 62px;
+      }
+      .hud-label {
+        font-size: 9px;
+      }
+      .hud-value {
+        font-size: 13px;
+      }
+      .meter-box {
+        min-width: 98px;
+        flex: 1 1 110px;
+      }
+      .unit-btn {
+        padding: 4px 7px;
+        gap: 6px;
+      }
+      .unit-sub {
+        display: none;
+      }
+      .unit-key {
+        display: none;
+      }
+      .modal-card {
+        padding: 18px 18px;
+      }
+      .brief-grid {
+        gap: 7px;
+      }
+      .brief-item {
+        padding: 7px 9px;
+      }
+    }
+
+    @media (max-height: 480px) {
+      #top-hud {
+        padding: 4px 8px;
+      }
+      #gesture-bar {
+        padding: 4px 8px;
+      }
+      .unit-btn {
+        min-height: 40px;
+      }
+      .brief-grid {
+        display: none;
+      }
+      .modal-card {
+        padding: 14px 18px;
+      }
+      .modal-desc {
+        margin-bottom: 12px;
+        font-size: 13px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <header id="top-hud">
+      <div class="hud-group">
+        <div class="hud-badge">
+          <span class="hud-label">Wave</span>
+          <span id="hud-wave" class="hud-value">1 / 5</span>
+        </div>
+        <div class="hud-badge">
+          <span class="hud-label">Clearance</span>
+          <span id="hud-clear" class="hud-value">0%</span>
+        </div>
+      </div>
+
+      <div class="hud-group" style="flex: 1 1 auto; justify-content: center;">
+        <div class="meter-box">
+          <div class="meter-header">
+            <span class="hud-label">Tissue Integrity</span>
+            <span id="hud-integrity-val" class="meter-val">100%</span>
+          </div>
+          <div class="meter-track">
+            <div id="hud-integrity-fill" class="meter-fill" style="width: 100%;"></div>
+          </div>
+        </div>
+
+        <div class="meter-box">
+          <div class="meter-header">
+            <span class="hud-label">Fever / Cytokines</span>
+            <span id="hud-fever-val" class="meter-val">37.0°C</span>
+          </div>
+          <div class="meter-track">
+            <div id="hud-fever-fill" class="meter-fill" style="width: 12%;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <div class="hud-badge">
+          <span class="hud-label">Score</span>
+          <span id="hud-score" class="hud-value">0</span>
+        </div>
+        <button id="btn-mute" class="hud-btn" type="button" aria-label="Toggle Audio">🔊</button>
+      </div>
+    </header>
+
+    <main id="canvas-wrap">
+      <canvas id="game-canvas"></canvas>
+      <div id="wave-banner">Wave 1 — Initial Breach</div>
+    </main>
+
+    <footer id="gesture-bar">
+      <div class="atp-pill">
+        <span class="hud-label">Immune ATP</span>
+        <span id="hud-atp" class="hud-value">100</span>
+      </div>
+
+      <div class="gesture-list" role="toolbar" aria-label="Unit Summon Gestures">
+        <button class="unit-btn active" data-unit="macrophage" style="--btn-accent:#22e3f6;" type="button">
+          <span class="unit-key">1</span>
+          <span class="unit-glyph">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#22e3f6" stroke-width="2.6">
+              <circle cx="12" cy="12" r="7.5" />
+            </svg>
+          </span>
+          <span class="unit-meta">
+            <span class="unit-name">Macrophage</span>
+            <span class="unit-sub">Draw ○ · Engulf (18)</span>
+          </span>
+        </button>
+
+        <button class="unit-btn" data-unit="neutrophil" style="--btn-accent:#ffb830;" type="button">
+          <span class="unit-key">2</span>
+          <span class="unit-glyph">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffb830" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="14,3 6,13 13,13 10,21 18,11 11,11" />
+            </svg>
+          </span>
+          <span class="unit-meta">
+            <span class="unit-name">Neutrophil</span>
+            <span class="unit-sub">Draw ⚡ · NET Burst (22)</span>
+          </span>
+        </button>
+
+        <button class="unit-btn" data-unit="antibody" style="--btn-accent:#f056d8;" type="button">
+          <span class="unit-key">3</span>
+          <span class="unit-glyph">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#f056d8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="12,4 20,19 4,19" />
+            </svg>
+          </span>
+          <span class="unit-meta">
+            <span class="unit-name">B-Cell / Ab</span>
+            <span class="unit-sub">Draw △ · Armor Pierce (20)</span>
+          </span>
+        </button>
+
+        <button class="unit-btn" data-unit="treg" style="--btn-accent:#47f096;" type="button">
+          <span class="unit-key">4</span>
+          <span class="unit-glyph">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#47f096" stroke-width="2.6" stroke-linecap="round">
+              <path d="M3 12 C6 5, 10 5, 12 12 C14 19, 18 19, 21 12" />
+            </svg>
+          </span>
+          <span class="unit-meta">
+            <span class="unit-name">Reg T-Cell</span>
+            <span class="unit-sub">Draw ∿ · Cool Fever (16)</span>
+          </span>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- TITLE OVERLAY -->
+  <div id="title-overlay" class="overlay">
+    <div class="modal-card">
+      <div class="modal-eyebrow">Living-Body Capstone Simulation</div>
+      <h1 class="modal-title">HOST DEFENSE: OUTBREAK</h1>
+      <p class="modal-desc">
+        Coordinate all four immune layers simultaneously against a novel viral-plus-bacterial co-infection. Draw gesture symbols directly on any panel—or tap/click with hotkeys 1–4—to deploy cells, pierce mutated armor, and prevent cytokine necrosis.
+      </p>
+
+      <div class="brief-grid">
+        <div class="brief-item" style="--item-accent:#22e3f6;">
+          <strong>1 · Skin &amp; Complement</strong>
+          <span>Click breaches to seal epithelial tears &amp; pulse complement tagging rings.</span>
+        </div>
+        <div class="brief-item" style="--item-accent:#ffb830;">
+          <strong>2 · Frontline Tactics</strong>
+          <span>Draw ○ for Macrophages or ⚡ for Neutrophil NETs (watch local fever!).</span>
+        </div>
+        <div class="brief-item" style="--item-accent:#f056d8;">
+          <strong>3 · Lymph Node Match</strong>
+          <span>Select △ / ○ / ◇ antibody recipes &amp; draw △ to shatter mutated armor.</span>
+        </div>
+        <div class="brief-item" style="--item-accent:#47f096;">
+          <strong>4 · Treg Storm Control</strong>
+          <span>Draw ∿ waves to deploy Regulatory T-Cells and cool red-zone fever spikes.</span>
+        </div>
+      </div>
+
+      <div class="cta-row">
+        <button id="btn-start" class="primary-cta" type="button">Begin Defense</button>
+      </div>
+      <div id="title-hint" class="hint-line">Draw gestures on any panel, or press 1–4 &amp; click to deploy</div>
+    </div>
+  </div>
+
+  <!-- END / VICTORY / DEFEAT OVERLAY -->
+  <div id="end-overlay" class="overlay hidden">
+    <div class="modal-card">
+      <div id="end-eyebrow" class="modal-eyebrow">Outbreak Neutralized</div>
+      <h2 id="end-title" class="modal-title">HOST SURVIVED</h2>
+      <p id="end-desc" class="modal-desc">All five pathogen waves have been cleared and systemic homeostasis is restored.</p>
+
+      <div class="stats-row">
+        <div class="stat-card">
+          <span class="hud-label">Final Score</span>
+          <span id="end-score" class="hud-value">0</span>
+        </div>
+        <div class="stat-card">
+          <span class="hud-label">Wave Reached</span>
+          <span id="end-wave" class="hud-value">5</span>
+        </div>
+        <div class="stat-card">
+          <span class="hud-label">Best Score</span>
+          <span id="end-best" class="hud-value">0</span>
+        </div>
+      </div>
+
+      <div class="cta-row">
+        <button id="btn-endless" class="secondary-cta hidden" type="button">Endless Surge</button>
+        <button id="btn-restart" class="primary-cta" type="button">Play Again</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

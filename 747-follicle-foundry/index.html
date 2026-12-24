@@ -1,0 +1,642 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Follicle Foundry</title>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg: #11161d;
+      --panel: rgba(18, 25, 34, 0.9);
+      --panel-border: rgba(138, 172, 204, 0.24);
+      --ink: #ecf2f8;
+      --muted: #8ea4bc;
+      --keratin: #38d9c0;
+      --sulfur: #f5b841;
+      --bond: #a78bfa;
+      --danger: #f25f5c;
+      --ok: #4ade80;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: 'Chakra Petch', sans-serif;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100vw;
+      height: 100dvh;
+      touch-action: none;
+    }
+
+    /* HUD Overlay */
+    #hud-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+    #hud-layer.hidden {
+      display: none;
+    }
+
+    .hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: nowrap;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-card {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 6px 12px;
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+    }
+
+    .stat-block {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.1;
+    }
+
+    .stat-label {
+      font-family: 'Space Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .stat-value {
+      font-family: 'Space Mono', monospace;
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .stat-value.timer {
+      color: var(--keratin);
+    }
+    .stat-value.timer.warn {
+      color: var(--sulfur);
+    }
+    .stat-value.timer.crit {
+      color: var(--danger);
+      animation: pulseText 0.6s infinite alternate;
+    }
+
+    @keyframes pulseText {
+      from { opacity: 1; }
+      to { opacity: 0.55; }
+    }
+
+    /* Order Spec Card */
+    .order-card {
+      background: var(--panel);
+      border: 1px solid rgba(56, 217, 192, 0.35);
+      border-radius: 10px;
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+      max-width: 480px;
+    }
+
+    .order-title-col {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 118px;
+    }
+
+    .order-name {
+      font-size: 14px;
+      letter-spacing: 0.04em;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    .order-badges {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .spec-pill {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      border: 1px solid var(--panel-border);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .spec-pill.matched {
+      border-color: var(--ok);
+      color: var(--ok);
+      background: rgba(74, 222, 128, 0.12);
+    }
+    .spec-pill.mismatch {
+      border-color: var(--sulfur);
+      color: var(--sulfur);
+      background: rgba(245, 184, 65, 0.12);
+    }
+
+    .hud-icon-btn {
+      pointer-events: auto;
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      color: var(--ink);
+      border-radius: 10px;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0 12px;
+      font-family: 'Space Mono', monospace;
+      font-size: 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: border-color 0.15s, background 0.15s, transform 0.1s;
+    }
+    .hud-icon-btn:hover {
+      border-color: var(--keratin);
+      background: rgba(56, 217, 192, 0.12);
+    }
+    .hud-icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Bottom Engineer Console */
+    .console-bar {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      width: 100%;
+    }
+
+    .console-group {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 5px 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+    }
+
+    .console-label {
+      font-family: 'Space Mono', monospace;
+      font-size: 10px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 0 4px;
+      white-space: nowrap;
+    }
+
+    .ctrl-btn {
+      appearance: none;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(148, 174, 200, 0.25);
+      color: var(--ink);
+      border-radius: 8px;
+      min-height: 44px;
+      min-width: 58px;
+      padding: 4px 10px;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 13px;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      transition: all 0.12s ease;
+    }
+    .ctrl-btn .key-hint {
+      font-family: 'Space Mono', monospace;
+      font-size: 10px;
+      color: var(--muted);
+    }
+    .ctrl-btn:hover {
+      border-color: rgba(236, 242, 248, 0.55);
+      background: rgba(255, 255, 255, 0.09);
+    }
+    .ctrl-btn:active {
+      transform: scale(0.96);
+    }
+    .ctrl-btn.active {
+      border-color: var(--keratin);
+      background: rgba(56, 217, 192, 0.18);
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(56, 217, 192, 0.25);
+    }
+    .ctrl-btn.active-sulfur {
+      border-color: var(--sulfur);
+      background: rgba(245, 184, 65, 0.2);
+      color: #fff8e6;
+      box-shadow: 0 0 12px rgba(245, 184, 65, 0.25);
+    }
+    .ctrl-btn.active-rest {
+      border-color: var(--bond);
+      background: rgba(167, 139, 250, 0.22);
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(167, 139, 250, 0.3);
+    }
+    .ctrl-btn.alert-btn {
+      border-color: var(--danger);
+      background: rgba(242, 95, 92, 0.25);
+      color: #ffffff;
+      animation: pulseBorder 0.55s infinite alternate;
+    }
+    @keyframes pulseBorder {
+      from { box-shadow: 0 0 6px rgba(242, 95, 92, 0.4); }
+      to { box-shadow: 0 0 18px rgba(242, 95, 92, 0.85); }
+    }
+
+    /* Overlay Screens (Title & Game Over) */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(11, 15, 21, 0.72);
+      backdrop-filter: blur(5px);
+      transition: opacity 0.25s ease;
+    }
+    .overlay.hidden {
+      display: none;
+    }
+
+    .overlay-card {
+      width: min(560px, 94vw);
+      background: rgba(18, 25, 35, 0.96);
+      border: 1px solid rgba(56, 217, 192, 0.38);
+      border-radius: 16px;
+      padding: 24px 28px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6), 0 0 32px rgba(56, 217, 192, 0.12);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-tag {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      color: var(--keratin);
+      text-transform: uppercase;
+      padding: 3px 10px;
+      border: 1px solid rgba(56, 217, 192, 0.35);
+      border-radius: 999px;
+      background: rgba(56, 217, 192, 0.08);
+    }
+
+    .overlay-title {
+      margin: 0;
+      font-size: clamp(28px, 5vw, 44px);
+      letter-spacing: 0.05em;
+      line-height: 1.05;
+      color: var(--ink);
+    }
+
+    .overlay-sub {
+      margin: 0;
+      font-family: 'Space Mono', monospace;
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--muted);
+      max-width: 460px;
+    }
+
+    .how-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      width: 100%;
+      text-align: left;
+    }
+
+    .how-item {
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(148, 174, 200, 0.16);
+      border-radius: 10px;
+      padding: 9px 10px;
+    }
+
+    .how-item strong {
+      display: block;
+      font-size: 12px;
+      color: var(--keratin);
+      margin-bottom: 3px;
+      letter-spacing: 0.04em;
+    }
+
+    .how-item span {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      line-height: 1.35;
+      color: #c8d6e5;
+    }
+
+    .primary-cta {
+      appearance: none;
+      margin-top: 4px;
+      background: linear-gradient(135deg, #2ec4b6, #38d9c0);
+      color: #0b131a;
+      border: none;
+      border-radius: 10px;
+      min-height: 48px;
+      padding: 12px 32px;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      box-shadow: 0 6px 22px rgba(56, 217, 192, 0.35);
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+    .primary-cta:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+    .primary-cta:active {
+      transform: scale(0.97);
+    }
+
+    .score-summary {
+      display: flex;
+      gap: 16px;
+      justify-content: center;
+      flex-wrap: wrap;
+      width: 100%;
+    }
+    .summary-box {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 10px 18px;
+      min-width: 120px;
+    }
+    .summary-box .stat-value {
+      font-size: 22px;
+      color: var(--sulfur);
+    }
+
+    /* Compact Phone Landscape Adjustments */
+    @media (max-height: 460px), (max-width: 860px) {
+      #hud-layer {
+        padding: 6px 8px;
+      }
+      .hud-card, .order-card {
+        padding: 4px 8px;
+        gap: 8px;
+      }
+      .stat-value {
+        font-size: 14px;
+      }
+      .order-name {
+        font-size: 13px;
+      }
+      .console-group {
+        padding: 3px 6px;
+        gap: 4px;
+      }
+      .console-label {
+        display: none;
+      }
+      .ctrl-btn {
+        min-height: 44px;
+        min-width: 50px;
+        padding: 3px 7px;
+        font-size: 12px;
+      }
+      .overlay-card {
+        padding: 14px 18px;
+        gap: 8px;
+      }
+      .how-grid {
+        gap: 6px;
+      }
+      .how-item {
+        padding: 6px 8px;
+      }
+      .how-item span {
+        font-size: 10px;
+      }
+    }
+
+    @media (pointer: coarse) {
+      .key-hint {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <div id="hud-layer" class="hidden">
+    <div class="hud-top">
+      <div class="hud-group">
+        <div class="hud-card">
+          <div class="stat-block">
+            <span class="stat-label">Score</span>
+            <span class="stat-value" id="hud-score">0</span>
+          </div>
+          <div class="stat-block">
+            <span class="stat-label">Orders</span>
+            <span class="stat-value" id="hud-orders">0</span>
+          </div>
+          <div class="stat-block">
+            <span class="stat-label">Best</span>
+            <span class="stat-value" id="hud-best">0</span>
+          </div>
+        </div>
+
+        <div class="order-card" id="hud-order-card">
+          <div class="order-title-col">
+            <span class="stat-label">Target Armor</span>
+            <span class="order-name" id="hud-order-name">STRAIGHT EYELASH</span>
+          </div>
+          <div class="order-badges">
+            <span class="spec-pill" id="hud-spec-geo">DIE: CIRCLE</span>
+            <span class="spec-pill" id="hud-spec-bond">S-S: LOW</span>
+            <span class="spec-pill" id="hud-spec-len">LEN: 0%</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <div class="hud-card">
+          <div class="stat-block">
+            <span class="stat-label">Fossil Clock</span>
+            <span class="stat-value timer" id="hud-clock">90.0s</span>
+          </div>
+        </div>
+        <button class="hud-icon-btn" id="btn-mute" type="button" aria-label="Toggle Audio">SFX ON</button>
+      </div>
+    </div>
+
+    <div class="console-bar" id="console-bar">
+      <div class="console-group" role="group" aria-label="Cross-Section Geometry">
+        <span class="console-label">Die Shape</span>
+        <button class="ctrl-btn active" id="btn-geo-circle" type="button" data-geo="circle">
+          <span>CIRCLE</span>
+          <span class="key-hint">Q · Straight</span>
+        </button>
+        <button class="ctrl-btn" id="btn-geo-oval" type="button" data-geo="oval">
+          <span>OVAL</span>
+          <span class="key-hint">W · Wavy</span>
+        </button>
+        <button class="ctrl-btn" id="btn-geo-kidney" type="button" data-geo="kidney">
+          <span>KIDNEY</span>
+          <span class="key-hint">E · Curly</span>
+        </button>
+      </div>
+
+      <div class="console-group" role="group" aria-label="Sulfur Bond Strength">
+        <span class="console-label">S-S Bond</span>
+        <button class="ctrl-btn active-sulfur" id="btn-bond-1" type="button" data-bond="1">
+          <span>LOW</span>
+          <span class="key-hint">Z · Soft</span>
+        </button>
+        <button class="ctrl-btn" id="btn-bond-2" type="button" data-bond="2">
+          <span>MED</span>
+          <span class="key-hint">X · Elastic</span>
+        </button>
+        <button class="ctrl-btn" id="btn-bond-3" type="button" data-bond="3">
+          <span>HIGH</span>
+          <span class="key-hint">C · Armor</span>
+        </button>
+      </div>
+
+      <div class="console-group" role="group" aria-label="Follicle Controls">
+        <button class="ctrl-btn" id="btn-phase" type="button">
+          <span id="btn-phase-label">REST</span>
+          <span class="key-hint">R · Cool</span>
+        </button>
+        <button class="ctrl-btn" id="btn-flush" type="button">
+          <span id="btn-flush-label">FLUSH</span>
+          <span class="key-hint">SPACE · Vent</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div class="overlay" id="title-overlay">
+    <div class="overlay-card">
+      <span class="brand-tag">Biomaterials Workshop</span>
+      <h1 class="overlay-title">FOLLICLE FOUNDRY</h1>
+      <p class="overlay-sub">
+        Tune cross-section geometry, lock sulfur disulfide bonds, and sort incoming keratin streams before the Fossil Clock hits dormancy.
+      </p>
+      <div class="how-grid">
+        <div class="how-item">
+          <strong>1 · SORT GATES</strong>
+          <span id="hint-gates">Click gates (or 1/2/3) to FEED proteins or VENT clogs &amp; prevent blowout.</span>
+        </div>
+        <div class="how-item">
+          <strong>2 · TUNE HELIX</strong>
+          <span>Match Die Shape (Circle, Oval, Kidney) and S-S Bond Strength to each armor order.</span>
+        </div>
+        <div class="how-item">
+          <strong>3 · CYCLE PHASES</strong>
+          <span>Use REST (R) to cool fatigue &amp; FLUSH (Space) to bleed pressure before dormancy.</span>
+        </div>
+      </div>
+      <button class="primary-cta" id="btn-start" type="button">START FOUNDRY</button>
+    </div>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div class="overlay hidden" id="gameover-overlay">
+    <div class="overlay-card">
+      <span class="brand-tag" style="color: var(--danger); border-color: rgba(242,95,92,0.45); background: rgba(242,95,92,0.1);">Permanent Dormancy</span>
+      <h1 class="overlay-title">FOLLICLE FOSSILIZED</h1>
+      <p class="overlay-sub" id="gameover-reason">
+        The Fossil Clock reached zero and the keratin workshop entered permanent dormancy.
+      </p>
+      <div class="score-summary">
+        <div class="summary-box">
+          <div class="stat-label">Final Score</div>
+          <div class="stat-value" id="go-score">0</div>
+        </div>
+        <div class="summary-box">
+          <div class="stat-label">Armor Woven</div>
+          <div class="stat-value" id="go-orders">0</div>
+        </div>
+        <div class="summary-box">
+          <div class="stat-label">Best Score</div>
+          <div class="stat-value" id="go-best">0</div>
+        </div>
+      </div>
+      <button class="primary-cta" id="btn-restart" type="button">RE-IGNITE FOUNDRY</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

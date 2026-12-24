@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Transfusion Vault</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #0d1721;
+      color: #f0f6fc;
+      font-family: 'ChakraPetch', system-ui, sans-serif;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Overlay root */
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    }
+
+    /* Top-right utility buttons (Mute, Rules) */
+    #top-controls {
+      position: absolute;
+      top: 12px;
+      right: 14px;
+      display: flex;
+      gap: 8px;
+      pointer-events: auto;
+      z-index: 35;
+    }
+
+    .icon-btn {
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: 2px solid rgba(46, 196, 182, 0.55);
+      background: rgba(13, 25, 38, 0.88);
+      color: #e6f4f1;
+      font-family: 'ChakraPetch', sans-serif;
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .icon-btn:hover, .icon-btn:focus-visible {
+      border-color: #4ef2e1;
+      background: rgba(20, 44, 64, 0.96);
+      outline: none;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Compact glanceable legend strip during gameplay */
+    #mini-legend {
+      position: absolute;
+      left: 14px;
+      bottom: 12px;
+      display: none;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      background: rgba(11, 22, 34, 0.9);
+      border: 1.5px solid rgba(46, 196, 182, 0.45);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+      font-size: 13px;
+      line-height: 1.25;
+      color: #dbe9f4;
+      pointer-events: auto;
+      max-width: min(560px, calc(100vw - 28px));
+    }
+
+    #mini-legend.visible {
+      display: flex;
+    }
+
+    .leg-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .tag-a { color: #ff5c7a; }
+    .tag-b { color: #36e2d2; }
+    .tag-o { color: #f8fafc; }
+    .tag-rhp { color: #ffc13b; }
+    .tag-rhn { color: #8be2f7; }
+
+    /* Fullscreen modal backdrop for Title / Rules / GameOver */
+    .overlay-backdrop {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: radial-gradient(circle at 50% 45%, rgba(10, 22, 34, 0.62), rgba(7, 14, 22, 0.84));
+      pointer-events: auto;
+      z-index: 30;
+    }
+
+    .overlay-backdrop.open {
+      display: flex;
+    }
+
+    .clinical-panel {
+      width: 100%;
+      max-width: 620px;
+      max-height: calc(100dvh - 32px);
+      overflow-y: auto;
+      background: linear-gradient(165deg, rgba(16, 31, 46, 0.96), rgba(10, 20, 32, 0.98));
+      border: 2px solid #2ec4b6;
+      border-radius: 16px;
+      padding: 22px 26px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      text-align: center;
+      position: relative;
+    }
+
+    .panel-kicker {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(46, 196, 182, 0.16);
+      border: 1px solid rgba(46, 196, 182, 0.5);
+      color: #52f0e0;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .panel-title {
+      margin: 0 0 6px;
+      font-size: clamp(28px, 4.5vw, 44px);
+      line-height: 1.05;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #ffffff;
+      text-shadow: 0 3px 12px rgba(46, 196, 182, 0.35);
+    }
+
+    .panel-subtitle {
+      margin: 0 0 16px;
+      font-size: 15px;
+      color: #b7cede;
+      line-height: 1.4;
+    }
+
+    .rules-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin: 0 0 16px;
+      text-align: left;
+    }
+
+    .rule-card {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1.5px solid rgba(148, 184, 212, 0.25);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .rule-head {
+      font-weight: 700;
+      font-size: 14px;
+      margin-bottom: 4px;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .rule-body {
+      font-size: 13px;
+      line-height: 1.35;
+      color: #c2d7e8;
+    }
+
+    .controls-hint {
+      font-size: 13px;
+      color: #9ec0d8;
+      margin-bottom: 16px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(148, 184, 212, 0.18);
+    }
+
+    .primary-btn {
+      min-width: 210px;
+      min-height: 50px;
+      padding: 12px 28px;
+      border-radius: 12px;
+      border: 2px solid #7ef7ea;
+      background: linear-gradient(180deg, #2ec4b6 0%, #1c968b 100%);
+      color: #06181c;
+      font-family: 'ChakraPetch', sans-serif;
+      font-weight: 700;
+      font-size: 18px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(46, 196, 182, 0.4);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    .primary-btn:hover, .primary-btn:focus-visible {
+      filter: brightness(1.1);
+      outline: none;
+    }
+
+    .primary-btn:active {
+      transform: scale(0.97);
+    }
+
+    .primary-btn:disabled {
+      opacity: 0.55;
+      cursor: wait;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin: 14px 0 18px;
+    }
+
+    .stat-box {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1.5px solid rgba(148, 184, 212, 0.25);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .stat-label {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #93b7d1;
+      margin-bottom: 4px;
+    }
+
+    .stat-value {
+      font-family: 'SpaceMono', monospace;
+      font-size: 24px;
+      font-weight: 700;
+      color: #ffffff;
+    }
+
+    .stat-value.accent {
+      color: #4ef2e1;
+    }
+
+    @media (max-height: 460px), (max-width: 720px) {
+      .clinical-panel {
+        padding: 14px 16px;
+        max-width: 560px;
+      }
+      .panel-title {
+        font-size: 26px;
+      }
+      .panel-subtitle {
+        font-size: 13px;
+        margin-bottom: 10px;
+      }
+      .rules-grid {
+        gap: 6px;
+        margin-bottom: 10px;
+      }
+      .rule-card {
+        padding: 7px 9px;
+      }
+      .rule-head {
+        font-size: 13px;
+      }
+      .rule-body {
+        font-size: 12px;
+      }
+      .controls-hint {
+        font-size: 12px;
+        margin-bottom: 10px;
+        padding: 6px 10px;
+      }
+      .primary-btn {
+        min-height: 44px;
+        padding: 9px 22px;
+        font-size: 16px;
+      }
+      #mini-legend {
+        font-size: 11px;
+        padding: 5px 8px;
+        gap: 6px;
+        bottom: 6px;
+        left: 8px;
+        max-width: 47vw;
+      }
+      #top-controls {
+        top: 8px;
+        right: 8px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-root">
+    <div id="top-controls">
+      <button id="btn-legend" class="icon-btn" type="button" aria-label="Blood Compatibility Guide">? RULES</button>
+      <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle Sound">SFX ON</button>
+    </div>
+
+    <div id="mini-legend" aria-label="Sugar-Flag Compatibility Quick Guide">
+      <span class="leg-pill"><span class="tag-o">○ O−</span> Universal Donor</span>
+      <span class="leg-pill"><span class="tag-a">▲A</span><span class="tag-b">◆B</span><span class="tag-rhp">+</span> AB+ Universal Recipient</span>
+      <span class="leg-pill">Rule: Never give <span class="tag-a">▲</span> <span class="tag-b">◆</span> or <span class="tag-rhp">+</span> the patient lacks!</span>
+    </div>
+
+    <!-- Title / Start Overlay -->
+    <div id="title-overlay" class="overlay-backdrop open" role="dialog" aria-modal="true" aria-labelledby="title-heading">
+      <div class="clinical-panel">
+        <div class="panel-kicker">Hematology Trauma Dispatch</div>
+        <h1 id="title-heading" class="panel-title">TRANSFUSION VAULT</h1>
+        <p class="panel-subtitle">
+          Route antigen-safe donor bags into the Transfusion Bay before the trauma timer expires. Wrong flags trigger clumping antibodies!
+        </p>
+
+        <div class="rules-grid">
+          <div class="rule-card">
+            <div class="rule-head"><span class="tag-o">○ O−</span> Universal Donor</div>
+            <div class="rule-body">No <span class="tag-a">▲A</span>, <span class="tag-b">◆B</span>, or <span class="tag-rhp">+Rh</span> sugar flags. Safe for every patient!</div>
+          </div>
+          <div class="rule-card">
+            <div class="rule-head"><span class="tag-a">▲</span><span class="tag-b">◆</span><span class="tag-rhp">+</span> AB+ Universal</div>
+            <div class="rule-body">Carries all flags, so AB+ safely receives any blood type.</div>
+          </div>
+          <div class="rule-card">
+            <div class="rule-head">No Foreign Flags</div>
+            <div class="rule-body"><span class="tag-rhn">Rh−</span> only takes <span class="tag-rhn">Rh−</span>. Don't send <span class="tag-a">▲A</span> or <span class="tag-b">◆B</span> if the patient lacks it.</div>
+          </div>
+        </div>
+
+        <div id="title-controls-hint" class="controls-hint">
+          Controls: Tap/Click <strong>TRANSFUSE</strong> or <strong>DIVERT</strong> — or press <strong>↑ / W / Space</strong> (Transfuse) &amp; <strong>↓ / S / A</strong> (Divert)
+        </div>
+
+        <button id="btn-start" class="primary-btn" type="button" disabled>LOADING...</button>
+      </div>
+    </div>
+
+    <!-- Rules / Compatibility Modal -->
+    <div id="rules-overlay" class="overlay-backdrop" role="dialog" aria-modal="true" aria-labelledby="rules-heading">
+      <div class="clinical-panel">
+        <div class="panel-kicker">ABO &amp; Rh Antigen Reference</div>
+        <h2 id="rules-heading" class="panel-title" style="font-size: 28px;">SUGAR-FLAG COMPATIBILITY</h2>
+        <p class="panel-subtitle">Red blood cells wear surface sugar flags. Donating a flag the patient's immune system lacks causes instant antibody clumping!</p>
+
+        <div class="rules-grid">
+          <div class="rule-card">
+            <div class="rule-head"><span class="tag-a">▲ Type A</span></div>
+            <div class="rule-body">Receives: <strong>A, O</strong><br>Rejects: <span class="tag-b">◆ B</span>, AB</div>
+          </div>
+          <div class="rule-card">
+            <div class="rule-head"><span class="tag-b">◆ Type B</span></div>
+            <div class="rule-body">Receives: <strong>B, O</strong><br>Rejects: <span class="tag-a">▲ A</span>, AB</div>
+          </div>
+          <div class="rule-card">
+            <div class="rule-head"><span class="tag-o">○ Type O</span> &amp; AB</div>
+            <div class="rule-body"><strong>O</strong> receives <strong>O only</strong>.<br><strong>AB</strong> receives <strong>A, B, AB, O</strong>.</div>
+          </div>
+        </div>
+
+        <div class="controls-hint">
+          <strong>Rh Factor:</strong> <span class="tag-rhp">Rh+</span> receives <strong>Rh+ or Rh−</strong> &nbsp;|&nbsp; <span class="tag-rhn">Rh−</span> receives <strong>Rh− only</strong>.
+        </div>
+
+        <button id="btn-close-rules" class="primary-btn" type="button">RESUME SHIFT</button>
+      </div>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div id="gameover-overlay" class="overlay-backdrop" role="dialog" aria-modal="true" aria-labelledby="gameover-heading">
+      <div class="clinical-panel">
+        <div class="panel-kicker" style="border-color: rgba(255, 77, 109, 0.6); color: #ff758f; background: rgba(255, 77, 109, 0.16);">Patient Stability Critical</div>
+        <h2 id="gameover-heading" class="panel-title">SHIFT ENDED</h2>
+        <p id="gameover-reason" class="panel-subtitle">Trauma bay stability reached 0%.</p>
+
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-label">Final Score</div>
+            <div id="stat-score" class="stat-value accent">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Best Score</div>
+            <div id="stat-best" class="stat-value">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Patients Stabilized</div>
+            <div id="stat-patients" class="stat-value">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Best Combo</div>
+            <div id="stat-combo" class="stat-value">0x</div>
+          </div>
+        </div>
+
+        <button id="btn-retry" class="primary-btn" type="button">NEW SHIFT</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

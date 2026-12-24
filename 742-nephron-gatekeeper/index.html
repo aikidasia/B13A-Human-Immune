@@ -1,0 +1,865 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Nephron Gatekeeper</title>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #06101a;
+      --panel-bg: rgba(7, 20, 34, 0.88);
+      --panel-border: rgba(56, 232, 255, 0.28);
+      --cyan: #38e8ff;
+      --gold: #ffbe3b;
+      --mint: #3effa8;
+      --magenta: #ff3ea5;
+      --warn: #ffb347;
+      --danger: #ff4a68;
+      --text-main: #e6f6ff;
+      --text-dim: #8bb4cc;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', system-ui, sans-serif;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      z-index: 1;
+    }
+
+    #game-container canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+      touch-action: none;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ================= HUD OVERLAY ================= */
+    #hud-root {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    }
+
+    /* Top Telemetry Strip */
+    .hud-top {
+      display: flex;
+      align-items: stretch;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: nowrap;
+    }
+
+    .vitals-group {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(96px, 138px));
+      gap: 8px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 7px 10px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+    }
+
+    .vital-card {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .vital-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 4px;
+    }
+
+    .vital-lbl {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: var(--text-dim);
+      text-transform: uppercase;
+    }
+
+    .vital-num {
+      font-family: 'Space Mono', monospace;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--cyan);
+    }
+
+    .vital-num[data-tone="ok"] { color: var(--mint); }
+    .vital-num[data-tone="warn"] { color: var(--warn); }
+    .vital-num[data-tone="danger"] { color: var(--danger); }
+
+    .meter-track {
+      position: relative;
+      height: 7px;
+      background: rgba(255, 255, 255, 0.09);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .meter-safe-zone {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      background: rgba(62, 255, 168, 0.18);
+      border-left: 1px solid rgba(62, 255, 168, 0.55);
+      border-right: 1px solid rgba(62, 255, 168, 0.55);
+      pointer-events: none;
+    }
+
+    .meter-fill {
+      height: 100%;
+      width: 50%;
+      border-radius: 99px;
+      background: var(--mint);
+      transition: width 80ms linear, background-color 150ms ease;
+    }
+    .meter-fill[data-tone="ok"] { background: var(--mint); }
+    .meter-fill[data-tone="warn"] { background: var(--warn); }
+    .meter-fill[data-tone="danger"] { background: var(--danger); }
+
+    /* Center Physiological State Banner */
+    .state-panel {
+      flex: 1 1 240px;
+      min-width: 190px;
+      max-width: 440px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 3px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 6px 12px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+    }
+
+    .state-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    #state-badge {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      padding: 2px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--cyan);
+      color: var(--cyan);
+      background: rgba(6, 18, 30, 0.85);
+      white-space: nowrap;
+    }
+
+    #state-timer {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      color: var(--text-dim);
+    }
+
+    #state-hint {
+      font-size: 11px;
+      color: #c8e7f8;
+      line-height: 1.2;
+    }
+
+    /* Right Score & Status */
+    .score-panel {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 6px 12px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+    }
+
+    .score-metric {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+    }
+
+    .score-metric .vital-num {
+      font-size: 15px;
+      color: var(--text-main);
+    }
+
+    #val-combo {
+      font-family: 'Space Mono', monospace;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--gold);
+      background: rgba(255, 190, 59, 0.14);
+      border: 1px solid rgba(255, 190, 59, 0.45);
+      border-radius: 6px;
+      padding: 3px 7px;
+    }
+
+    #btn-mute {
+      pointer-events: auto;
+      cursor: pointer;
+      min-height: 36px;
+      padding: 4px 10px;
+      border-radius: 7px;
+      border: 1px solid rgba(56, 232, 255, 0.35);
+      background: rgba(12, 34, 54, 0.9);
+      color: var(--cyan);
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    #btn-mute.is-muted {
+      color: var(--text-dim);
+      border-color: rgba(139, 180, 204, 0.3);
+    }
+
+    /* Alert Status Pill (centered below top bar) */
+    .status-strip {
+      display: flex;
+      justify-content: center;
+      margin-top: 4px;
+    }
+
+    #status-pill {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      padding: 3px 12px;
+      border-radius: 99px;
+      background: rgba(7, 22, 36, 0.85);
+      border: 1px solid rgba(62, 255, 168, 0.45);
+      color: var(--mint);
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+    }
+    #status-pill[data-tone="warn"] {
+      border-color: var(--warn);
+      color: var(--warn);
+      background: rgba(45, 28, 6, 0.9);
+    }
+    #status-pill[data-tone="danger"] {
+      border-color: var(--danger);
+      color: #ffd6de;
+      background: rgba(110, 14, 34, 0.94);
+    }
+
+    /* Bottom Operator Control Dock */
+    .hud-bottom {
+      display: flex;
+      align-items: stretch;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 8px 12px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.55);
+      pointer-events: auto;
+    }
+
+    /* Pressure Control Box */
+    .pressure-box {
+      flex: 1 1 250px;
+      max-width: 340px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 5px;
+      padding-right: 10px;
+      border-right: 1px solid rgba(56, 232, 255, 0.16);
+    }
+
+    .pressure-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: var(--text-dim);
+    }
+
+    .pressure-row span:last-child {
+      font-family: 'Space Mono', monospace;
+      color: var(--cyan);
+      font-size: 12px;
+    }
+
+    #pressure-slider {
+      width: 100%;
+      height: 22px;
+      accent-color: var(--cyan);
+      cursor: pointer;
+      margin: 0;
+    }
+
+    .tubular-gauge {
+      height: 7px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    #tubular-gauge-fill {
+      height: 100%;
+      width: 35%;
+      border-radius: 99px;
+      background: var(--cyan);
+      transition: width 70ms linear, background-color 140ms ease;
+    }
+    #tubular-gauge-fill[data-tone="warn"] { background: var(--warn); }
+    #tubular-gauge-fill[data-tone="danger"] { background: var(--danger); }
+
+    /* Selective Reabsorption Gates */
+    .gates-box {
+      flex: 1 1 340px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .gate-btn {
+      cursor: pointer;
+      min-height: 54px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 6px 8px;
+      border-radius: 9px;
+      background: rgba(9, 25, 42, 0.92);
+      border: 2px solid rgba(140, 190, 220, 0.3);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+      transition: transform 80ms ease, border-color 120ms ease, box-shadow 120ms ease;
+    }
+
+    .gate-btn:active {
+      transform: scale(0.97);
+    }
+
+    .gate-btn-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .gate-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .gate-btn-level {
+      font-family: 'Space Mono', monospace;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .gate-pips {
+      display: flex;
+      gap: 4px;
+    }
+
+    .gate-pip {
+      width: 14px;
+      height: 4px;
+      border-radius: 2px;
+      background: rgba(255, 255, 255, 0.16);
+    }
+
+    /* Color coding per gate */
+    #btn-gate-glucose { border-color: rgba(255, 190, 59, 0.55); }
+    #btn-gate-glucose .gate-dot { background: var(--gold); box-shadow: 0 0 8px var(--gold); }
+    #btn-gate-glucose .gate-btn-level { color: var(--gold); }
+    #btn-gate-glucose[data-level="0"] .gate-pip:nth-child(1),
+    #btn-gate-glucose[data-level="1"] .gate-pip:nth-child(-n+2),
+    #btn-gate-glucose[data-level="2"] .gate-pip:nth-child(-n+3) { background: var(--gold); }
+
+    #btn-gate-water { border-color: rgba(56, 232, 255, 0.55); }
+    #btn-gate-water .gate-dot { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+    #btn-gate-water .gate-btn-level { color: var(--cyan); }
+    #btn-gate-water[data-level="0"] .gate-pip:nth-child(1),
+    #btn-gate-water[data-level="1"] .gate-pip:nth-child(-n+2),
+    #btn-gate-water[data-level="2"] .gate-pip:nth-child(-n+3) { background: var(--cyan); }
+
+    #btn-gate-salt { border-color: rgba(62, 255, 168, 0.55); }
+    #btn-gate-salt .gate-dot { background: var(--mint); box-shadow: 0 0 8px var(--mint); }
+    #btn-gate-salt .gate-btn-level { color: var(--mint); }
+    #btn-gate-salt[data-level="0"] .gate-pip:nth-child(1),
+    #btn-gate-salt[data-level="1"] .gate-pip:nth-child(-n+2),
+    #btn-gate-salt[data-level="2"] .gate-pip:nth-child(-n+3) { background: var(--mint); }
+
+    /* High-Flow Chemical Flush Button */
+    #btn-flush {
+      flex: 0 0 154px;
+      cursor: pointer;
+      min-height: 54px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 6px 10px;
+      border-radius: 9px;
+      border: 2px solid rgba(56, 232, 255, 0.65);
+      background: linear-gradient(180deg, rgba(16, 72, 102, 0.92), rgba(8, 36, 56, 0.95));
+      color: #ffffff;
+      font-family: 'Chakra Petch', sans-serif;
+      transition: transform 80ms ease, filter 120ms ease;
+    }
+
+    #btn-flush:disabled {
+      cursor: not-allowed;
+      opacity: 0.5;
+      border-color: rgba(139, 180, 204, 0.3);
+      background: rgba(12, 26, 40, 0.85);
+    }
+
+    #btn-flush.is-urgent {
+      border-color: var(--magenta);
+      background: linear-gradient(180deg, rgba(140, 24, 92, 0.95), rgba(76, 12, 52, 0.95));
+      box-shadow: 0 0 18px rgba(255, 62, 165, 0.55);
+    }
+
+    .flush-title {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+    }
+
+    #lbl-flush-sub {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      color: var(--cyan);
+    }
+
+    /* ================= MODAL OVERLAYS (TITLE & GAME OVER) ================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: radial-gradient(circle at center, rgba(6, 18, 32, 0.68), rgba(4, 10, 18, 0.88));
+      backdrop-filter: blur(4px);
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 560px;
+      background: rgba(7, 21, 36, 0.94);
+      border: 1px solid rgba(56, 232, 255, 0.45);
+      border-radius: 16px;
+      padding: 24px 26px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65), 0 0 28px rgba(56, 232, 255, 0.14);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-kicker {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      color: var(--cyan);
+      text-transform: uppercase;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: clamp(26px, 4.5vw, 40px);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      line-height: 1.05;
+      color: #ffffff;
+      text-shadow: 0 0 18px rgba(56, 232, 255, 0.4);
+    }
+
+    .modal-desc {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.45;
+      color: #c7e2f2;
+    }
+
+    .legend-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      padding: 10px;
+      border-radius: 10px;
+      background: rgba(4, 12, 22, 0.78);
+      border: 1px solid rgba(56, 232, 255, 0.18);
+    }
+
+    .legend-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .legend-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+    }
+
+    .controls-brief {
+      margin: 0;
+      font-size: 13px;
+      color: var(--text-dim);
+      line-height: 1.4;
+    }
+
+    .primary-cta {
+      cursor: pointer;
+      min-height: 48px;
+      padding: 12px 28px;
+      border-radius: 10px;
+      border: 2px solid var(--cyan);
+      background: linear-gradient(180deg, #1680a6, #0b4966);
+      color: #ffffff;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      box-shadow: 0 0 22px rgba(56, 232, 255, 0.35);
+      transition: transform 90ms ease, filter 120ms ease;
+    }
+
+    .primary-cta:hover {
+      filter: brightness(1.12);
+    }
+
+    .primary-cta:active {
+      transform: scale(0.98);
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .summary-cell {
+      background: rgba(4, 13, 24, 0.85);
+      border: 1px solid rgba(56, 232, 255, 0.22);
+      border-radius: 9px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .summary-cell .vital-num {
+      font-size: 20px;
+      color: #ffffff;
+    }
+
+    #go-reason {
+      font-family: 'Space Mono', monospace;
+      font-size: 13px;
+      color: var(--danger);
+      background: rgba(110, 14, 34, 0.45);
+      border: 1px solid rgba(255, 74, 104, 0.45);
+      border-radius: 8px;
+      padding: 7px 12px;
+    }
+
+    /* ================= COMPACT / MOBILE RESPONSIVE ================= */
+    @media (max-width: 900px), (max-height: 500px) {
+      #hud-root {
+        padding: 6px 8px;
+      }
+      .vitals-group {
+        grid-template-columns: repeat(4, minmax(66px, 1fr));
+        padding: 5px 7px;
+        gap: 6px;
+      }
+      .vital-lbl { font-size: 9px; }
+      .vital-num { font-size: 11px; }
+      .state-panel {
+        min-width: 150px;
+        padding: 4px 8px;
+      }
+      #state-badge { font-size: 10px; padding: 1px 6px; }
+      #state-hint { display: none; }
+      .score-panel { padding: 4px 8px; gap: 7px; }
+      .score-metric .vital-num { font-size: 12px; }
+      .hud-bottom {
+        padding: 6px 8px;
+        gap: 6px;
+      }
+      .pressure-box { flex: 1 1 170px; padding-right: 6px; }
+      .gate-btn { min-height: 44px; padding: 4px 5px; }
+      .gate-btn-title { font-size: 10px; }
+      .gate-btn-level { font-size: 11px; }
+      #btn-flush { flex: 0 0 118px; min-height: 44px; padding: 4px 6px; }
+      .flush-title { font-size: 11px; }
+      #lbl-flush-sub { font-size: 10px; }
+      .modal-card { padding: 16px 18px; gap: 10px; }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- ACTIVE GAMEPLAY HUD -->
+  <div id="hud-root" class="hidden">
+    <div>
+      <div class="hud-top">
+        <div class="vitals-group">
+          <div class="vital-card">
+            <div class="vital-head">
+              <span class="vital-lbl">Blood pH</span>
+              <span id="val-ph" class="vital-num" data-tone="ok">7.40</span>
+            </div>
+            <div class="meter-track">
+              <div class="meter-safe-zone" style="left: 37.5%; width: 25%;"></div>
+              <div id="bar-ph" class="meter-fill" data-tone="ok" style="width: 50%;"></div>
+            </div>
+          </div>
+
+          <div class="vital-card">
+            <div class="vital-head">
+              <span class="vital-lbl">Hydration</span>
+              <span id="val-hydro" class="vital-num" data-tone="ok">66%</span>
+            </div>
+            <div class="meter-track">
+              <div class="meter-safe-zone" style="left: 44%; width: 40%;"></div>
+              <div id="bar-hydro" class="meter-fill" data-tone="ok" style="width: 66%;"></div>
+            </div>
+          </div>
+
+          <div class="vital-card">
+            <div class="vital-head">
+              <span class="vital-lbl">Purity</span>
+              <span id="val-toxin" class="vital-num" data-tone="ok">84%</span>
+            </div>
+            <div class="meter-track">
+              <div class="meter-safe-zone" style="left: 46%; width: 54%;"></div>
+              <div id="bar-toxin" class="meter-fill" data-tone="ok" style="width: 84%;"></div>
+            </div>
+          </div>
+
+          <div class="vital-card">
+            <div class="vital-head">
+              <span class="vital-lbl">Stability</span>
+              <span id="val-integrity" class="vital-num" data-tone="ok">100%</span>
+            </div>
+            <div class="meter-track">
+              <div id="bar-integrity" class="meter-fill" data-tone="ok" style="width: 100%;"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="state-panel">
+          <div class="state-top-row">
+            <span id="state-badge">BALANCED HOMEOSTASIS</span>
+            <span id="state-timer">18s</span>
+          </div>
+          <div id="state-hint">Steady blood flow — keep Glucose HIGH, Water &amp; Salt NORM.</div>
+        </div>
+
+        <div class="score-panel">
+          <div class="score-metric">
+            <span class="vital-lbl">Score</span>
+            <span id="val-score" class="vital-num">0</span>
+          </div>
+          <span id="val-combo">×1</span>
+          <div class="score-metric">
+            <span class="vital-lbl">Shift</span>
+            <span id="val-time" class="vital-num">0:00</span>
+          </div>
+          <button id="btn-mute" type="button">AUDIO: ON</button>
+        </div>
+      </div>
+
+      <div class="status-strip">
+        <div id="status-pill" data-tone="ok">HOMEOSTASIS STABLE</div>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="pressure-box">
+        <div class="pressure-row">
+          <span>FILTRATION PRESSURE [W/S]</span>
+          <span id="val-pressure-pct">52%</span>
+        </div>
+        <input id="pressure-slider" type="range" min="15" max="100" value="52" aria-label="Filtration Pressure">
+        <div class="pressure-row">
+          <span>TUBULAR PRESSURE</span>
+          <span id="val-tubular">34 mmHg</span>
+        </div>
+        <div class="tubular-gauge">
+          <div id="tubular-gauge-fill" data-tone="ok"></div>
+        </div>
+      </div>
+
+      <div class="gates-box">
+        <button id="btn-gate-glucose" class="gate-btn" type="button" data-level="2">
+          <span class="gate-btn-title"><span class="gate-dot"></span>GLUCOSE [1]</span>
+          <span id="lbl-gate-glucose" class="gate-btn-level">HIGH</span>
+          <span class="gate-pips"><span class="gate-pip"></span><span class="gate-pip"></span><span class="gate-pip"></span></span>
+        </button>
+        <button id="btn-gate-water" class="gate-btn" type="button" data-level="1">
+          <span class="gate-btn-title"><span class="gate-dot"></span>WATER [2]</span>
+          <span id="lbl-gate-water" class="gate-btn-level">NORM</span>
+          <span class="gate-pips"><span class="gate-pip"></span><span class="gate-pip"></span><span class="gate-pip"></span></span>
+        </button>
+        <button id="btn-gate-salt" class="gate-btn" type="button" data-level="1">
+          <span class="gate-btn-title"><span class="gate-dot"></span>SALTS [3]</span>
+          <span id="lbl-gate-salt" class="gate-btn-level">NORM</span>
+          <span class="gate-pips"><span class="gate-pip"></span><span class="gate-pip"></span><span class="gate-pip"></span></span>
+        </button>
+      </div>
+
+      <button id="btn-flush" type="button">
+        <span class="flush-title">CHEM FLUSH</span>
+        <span id="lbl-flush-sub">READY [SPACE]</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- TITLE OVERLAY -->
+  <div id="title-overlay" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-kicker">RENAL HOMEOSTASIS SIMULATOR</div>
+      <h1 class="modal-title">NEPHRON GATEKEEPER</h1>
+      <p class="modal-desc">
+        Filter 180 liters of blood a day. Tune <strong>Filtration Pressure</strong> and
+        <strong>Selective Reabsorption Gates</strong> along the Loop of Henle to keep
+        Blood pH, Hydration, and Purity balanced through Desert Hikes, Electrolyte Spikes, and Heavy Water Intake.
+      </p>
+      <div class="legend-grid">
+        <div class="legend-item">
+          <span class="legend-dot" style="background:#38e8ff;box-shadow:0 0 10px #38e8ff;"></span>
+          <span style="color:#38e8ff;">WATER</span>
+        </div>
+        <div class="legend-item">
+          <span class="legend-dot" style="background:#ffbe3b;box-shadow:0 0 10px #ffbe3b;"></span>
+          <span style="color:#ffbe3b;">GLUCOSE</span>
+        </div>
+        <div class="legend-item">
+          <span class="legend-dot" style="background:#3effa8;box-shadow:0 0 10px #3effa8;"></span>
+          <span style="color:#3effa8;">SALTS</span>
+        </div>
+        <div class="legend-item">
+          <span class="legend-dot" style="background:#ff3ea5;box-shadow:0 0 10px #ff3ea5;"></span>
+          <span style="color:#ff3ea5;">TOXINS</span>
+        </div>
+      </div>
+      <p id="title-controls-hint" class="controls-brief">
+        <strong>Controls:</strong> Slider or W/S (Pressure) · Click Gates or 1/2/3 (Reabsorption) · Space (Chemical Flush to clear clots).
+      </p>
+      <button id="btn-start" class="primary-cta" type="button">START SHIFT</button>
+    </div>
+  </div>
+
+  <!-- GAME OVER / SHIFT SUMMARY OVERLAY -->
+  <div id="gameover-overlay" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-kicker">SHIFT TERMINATED</div>
+      <h2 class="modal-title">HOMEOSTASIS LOST</h2>
+      <div id="go-reason">Homeostasis Collapse</div>
+      <div class="summary-grid">
+        <div class="summary-cell">
+          <span class="vital-lbl">Final Score</span>
+          <span id="go-score" class="vital-num">0</span>
+        </div>
+        <div class="summary-cell">
+          <span class="vital-lbl">Best Score</span>
+          <span id="go-highscore" class="vital-num">0</span>
+        </div>
+        <div class="summary-cell">
+          <span class="vital-lbl">Time Survived</span>
+          <span id="go-time" class="vital-num">0:00</span>
+        </div>
+        <div class="summary-cell">
+          <span class="vital-lbl">Blood Filtered</span>
+          <span id="go-liters" class="vital-num">0.0 L</span>
+        </div>
+      </div>
+      <button id="btn-restart" class="primary-cta" type="button">RESTART SHIFT</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>
