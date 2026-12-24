@@ -1,0 +1,691 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Dual-Loop Pacemaker</title>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #060b14;
+      --panel-bg: rgba(9, 17, 31, 0.86);
+      --panel-border: rgba(96, 165, 250, 0.28);
+      --cobalt: #38bdf8;
+      --cobalt-deep: #2563eb;
+      --crimson: #fb7185;
+      --crimson-deep: #e11d48;
+      --gold: #fbbf24;
+      --emerald: #34d399;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+    }
+
+    #game-root {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-root canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* HUD Overlay */
+    #hud-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    #hud-layer.hidden {
+      display: none;
+    }
+
+    .hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: nowrap;
+    }
+
+    .hud-plate {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 8px 14px;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
+    }
+
+    .hud-stamina {
+      min-width: 200px;
+      max-width: 280px;
+      flex: 0 1 240px;
+    }
+
+    .hud-label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .hud-val-mono {
+      font-family: 'Space Mono', monospace;
+      color: var(--text-main);
+      font-size: 14px;
+    }
+
+    .stamina-track {
+      margin-top: 6px;
+      width: 100%;
+      height: 10px;
+      background: rgba(15, 23, 42, 0.9);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .stamina-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #e11d48 0%, #fb7185 45%, #34d399 100%);
+      transition: width 0.08s linear;
+    }
+
+    .hud-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      text-align: center;
+      min-width: 210px;
+    }
+
+    .phase-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      font-size: 14px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      box-shadow: 0 2px 14px rgba(0, 0, 0, 0.5);
+    }
+
+    .phase-badge.ramp {
+      border-color: rgba(251, 191, 36, 0.75);
+      color: #fde68a;
+    }
+
+    .phase-badge.sprint {
+      border-color: rgba(244, 63, 94, 0.85);
+      color: #fecdd3;
+      box-shadow: 0 0 18px rgba(225, 29, 72, 0.35);
+    }
+
+    .bpm-strip {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-family: 'Space Mono', monospace;
+      font-size: 13px;
+      background: rgba(9, 17, 31, 0.82);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 8px;
+      padding: 4px 12px;
+    }
+
+    .bpm-item span.k {
+      color: var(--text-muted);
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      margin-right: 4px;
+    }
+
+    .hud-right {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .score-box {
+      text-align: right;
+      min-width: 120px;
+    }
+
+    .score-num {
+      font-family: 'Space Mono', monospace;
+      font-size: 18px;
+      color: var(--text-main);
+      line-height: 1.1;
+    }
+
+    .streak-line {
+      font-size: 12px;
+      color: var(--gold);
+      letter-spacing: 0.06em;
+      margin-top: 2px;
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      min-width: 44px;
+      min-height: 44px;
+      border-radius: 10px;
+      border: 1px solid var(--panel-border);
+      background: var(--panel-bg);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 13px;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 10px;
+      transition: transform 0.08s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    .icon-btn:hover {
+      border-color: var(--cobalt);
+    }
+
+    /* Alert Banner (Ramp / Fibrillation / Backflow) */
+    #alert-banner {
+      align-self: center;
+      margin-top: 4px;
+      padding: 5px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #e2e8f0;
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: opacity 0.16s ease, transform 0.16s ease;
+    }
+
+    #alert-banner.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    #alert-banner.warn {
+      background: rgba(127, 29, 29, 0.88);
+      border-color: #fb7185;
+      color: #ffe4e6;
+    }
+
+    #alert-banner.fib {
+      background: rgba(112, 26, 117, 0.9);
+      border-color: #f472b6;
+      color: #fdf2f8;
+    }
+
+    #alert-banner.ramp {
+      background: rgba(120, 53, 15, 0.88);
+      border-color: #fbbf24;
+      color: #fef3c7;
+    }
+
+    /* Bottom Action Pads */
+    .hud-bottom {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .node-pad {
+      pointer-events: auto;
+      min-width: 156px;
+      min-height: 62px;
+      padding: 10px 18px;
+      border-radius: 14px;
+      border: 2px solid var(--cobalt);
+      background: linear-gradient(180deg, rgba(14, 38, 72, 0.92), rgba(7, 17, 36, 0.96));
+      color: #e0f2fe;
+      font-family: 'Chakra Petch', sans-serif;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.55), inset 0 0 14px rgba(56, 189, 248, 0.18);
+      transition: transform 0.06s ease, box-shadow 0.12s ease, border-color 0.12s ease;
+    }
+
+    .node-pad.av {
+      border-color: var(--crimson);
+      background: linear-gradient(180deg, rgba(76, 15, 34, 0.92), rgba(28, 8, 17, 0.96));
+      color: #ffe4e6;
+      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.55), inset 0 0 14px rgba(251, 113, 133, 0.2);
+    }
+
+    .node-pad.fib-pad {
+      border-color: #f472b6;
+      background: linear-gradient(180deg, rgba(112, 26, 117, 0.94), rgba(48, 10, 56, 0.98));
+      color: #fdf2f8;
+      min-width: 164px;
+      min-height: 56px;
+      box-shadow: 0 0 24px rgba(244, 114, 182, 0.45);
+      display: none;
+    }
+
+    .node-pad.fib-pad.active {
+      display: flex;
+      animation: fibPulse 0.42s ease-in-out infinite alternate;
+    }
+
+    @keyframes fibPulse {
+      from { transform: scale(1); box-shadow: 0 0 14px rgba(244, 114, 182, 0.4); }
+      to { transform: scale(1.04); box-shadow: 0 0 28px rgba(244, 114, 182, 0.85); }
+    }
+
+    .node-pad.cue {
+      box-shadow: 0 0 26px rgba(56, 189, 248, 0.72), inset 0 0 18px rgba(56, 189, 248, 0.4);
+      border-color: #7dd3fc;
+    }
+
+    .node-pad.av.cue {
+      box-shadow: 0 0 26px rgba(251, 113, 133, 0.75), inset 0 0 18px rgba(251, 113, 133, 0.45);
+      border-color: #fda4af;
+    }
+
+    .node-pad:active, .node-pad.pressed {
+      transform: scale(0.94);
+    }
+
+    .pad-title {
+      font-size: 16px;
+      letter-spacing: 0.08em;
+      line-height: 1.1;
+    }
+
+    .pad-sub {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      opacity: 0.84;
+      letter-spacing: 0.04em;
+    }
+
+    .hud-bottom-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .control-hint {
+      font-size: 12px;
+      color: var(--text-muted);
+      background: rgba(6, 11, 20, 0.78);
+      padding: 4px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      letter-spacing: 0.04em;
+    }
+
+    /* Fullscreen Title & Game Over Overlays */
+    .overlay-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 48%, rgba(6, 11, 20, 0.42) 0%, rgba(6, 11, 20, 0.86) 76%);
+      pointer-events: auto;
+    }
+
+    .overlay-screen.hidden {
+      display: none;
+      pointer-events: none;
+    }
+
+    .modal-card {
+      width: min(560px, 94vw);
+      background: rgba(9, 17, 31, 0.92);
+      border: 1px solid rgba(96, 165, 250, 0.38);
+      border-radius: 18px;
+      padding: 26px 28px;
+      text-align: center;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.72), 0 0 36px rgba(37, 99, 235, 0.18);
+      backdrop-filter: blur(8px);
+    }
+
+    .title-kicker {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      letter-spacing: 0.18em;
+      color: var(--cobalt);
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .game-title {
+      margin: 0;
+      font-size: clamp(30px, 5vw, 44px);
+      line-height: 1.05;
+      letter-spacing: 0.05em;
+      background: linear-gradient(90deg, #38bdf8 0%, #f8fafc 50%, #fb7185 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-shadow: 0 2px 18px rgba(56, 189, 248, 0.22);
+    }
+
+    .title-desc {
+      margin: 12px auto 18px;
+      font-size: 15px;
+      line-height: 1.45;
+      color: #cbd5e1;
+      max-width: 460px;
+    }
+
+    .legend-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 20px;
+      text-align: left;
+    }
+
+    .legend-item {
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13px;
+      line-height: 1.35;
+    }
+
+    .legend-item strong {
+      display: block;
+      font-size: 13px;
+      letter-spacing: 0.06em;
+      margin-bottom: 2px;
+    }
+
+    .legend-item.sa strong { color: var(--cobalt); }
+    .legend-item.av strong { color: var(--crimson); }
+
+    .cta-btn {
+      min-width: 196px;
+      min-height: 52px;
+      padding: 12px 28px;
+      border-radius: 12px;
+      border: 2px solid #38bdf8;
+      background: linear-gradient(135deg, #1d4ed8 0%, #be123c 100%);
+      color: #ffffff;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 18px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(190, 18, 60, 0.42);
+      transition: transform 0.08s ease, filter 0.15s ease;
+    }
+
+    .cta-btn:hover {
+      filter: brightness(1.12);
+    }
+
+    .cta-btn:active {
+      transform: scale(0.96);
+    }
+
+    .cta-btn:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 18px 0 22px;
+    }
+
+    .stat-pill {
+      background: rgba(15, 23, 42, 0.84);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 10px;
+      padding: 10px 8px;
+    }
+
+    .stat-pill .lbl {
+      font-size: 11px;
+      color: var(--text-muted);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .stat-pill .val {
+      font-family: 'Space Mono', monospace;
+      font-size: 20px;
+      color: var(--text-main);
+      margin-top: 4px;
+    }
+
+    /* Compact Landscape Phone & Editor Pane adjustments */
+    @media (max-height: 460px), (max-width: 860px) {
+      #hud-layer {
+        padding: 8px 12px;
+      }
+      .hud-plate {
+        padding: 6px 10px;
+      }
+      .hud-stamina {
+        min-width: 150px;
+        flex: 0 1 175px;
+      }
+      .phase-badge {
+        font-size: 12px;
+        padding: 4px 10px;
+      }
+      .bpm-strip {
+        font-size: 12px;
+        gap: 10px;
+        padding: 3px 8px;
+      }
+      .node-pad {
+        min-width: 126px;
+        min-height: 52px;
+        padding: 6px 12px;
+      }
+      .pad-title {
+        font-size: 14px;
+      }
+      .control-hint {
+        display: none;
+      }
+      .modal-card {
+        padding: 16px 20px;
+      }
+      .title-desc {
+        margin: 8px auto 12px;
+        font-size: 13px;
+      }
+      .legend-grid {
+        margin-bottom: 14px;
+      }
+      .legend-item {
+        padding: 7px 10px;
+        font-size: 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-root"></div>
+
+  <!-- Gameplay HUD -->
+  <div id="hud-layer" class="hidden">
+    <div>
+      <div class="hud-top">
+        <div class="hud-plate hud-stamina">
+          <div class="hud-label-row">
+            <span>Body Stamina</span>
+            <span id="hud-stamina-val" class="hud-val-mono">100%</span>
+          </div>
+          <div class="stamina-track">
+            <div id="hud-stamina-fill" class="stamina-fill"></div>
+          </div>
+        </div>
+
+        <div class="hud-center">
+          <div id="hud-phase-badge" class="phase-badge">RESTING SLEEP</div>
+          <div class="bpm-strip">
+            <div class="bpm-item"><span class="k">BPM</span><span id="hud-bpm-actual">62</span></div>
+            <div class="bpm-item"><span class="k">TARGET</span><span id="hud-bpm-target">62</span></div>
+            <div class="bpm-item"><span class="k">STROKE</span><span id="hud-stroke-vol">70mL</span></div>
+          </div>
+        </div>
+
+        <div class="hud-right">
+          <div class="hud-plate score-box">
+            <div id="hud-score" class="score-num">0</div>
+            <div id="hud-streak" class="streak-line">STREAK 0</div>
+          </div>
+          <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle Audio">SFX ON</button>
+        </div>
+      </div>
+
+      <div style="display:flex;justify-content:center;">
+        <div id="alert-banner">SYNC SA -&gt; AV IMPULSE</div>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <button id="btn-sa" class="node-pad sa" type="button">
+        <span class="pad-title">SA NODE</span>
+        <span id="sa-sub" class="pad-sub">J / SPACE · ATRIA</span>
+      </button>
+
+      <div class="hud-bottom-center">
+        <button id="btn-fib" class="node-pad fib-pad" type="button">
+          <span class="pad-title">TAP FIBRILLATION!</span>
+          <span id="fib-sub" class="pad-sub">F / TAP SPARK</span>
+        </button>
+        <div id="control-hint" class="control-hint">SA: J / Space / L-Click · AV: K / Enter / R-Click · Fib: F / Tap Spark</div>
+      </div>
+
+      <button id="btn-av" class="node-pad av" type="button">
+        <span class="pad-title">AV NODE</span>
+        <span id="av-sub" class="pad-sub">K / ENTER · VENTRICLES</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div id="title-overlay" class="overlay-screen">
+    <div class="modal-card">
+      <div class="title-kicker">Cardiac-Rhythm Engineering Schematic</div>
+      <h1 class="game-title">DUAL-LOOP PACEMAKER</h1>
+      <p class="title-desc">
+        Sync the right cobalt pulmonary pump and left crimson systemic pump. Time SA then AV electrical impulses cleanly to drive blood through one-way valves without backflow—from Resting Sleep to Full Sprint.
+      </p>
+      <div class="legend-grid">
+        <div class="legend-item sa">
+          <strong>1. SA NODE (Atria)</strong>
+          <span id="legend-sa-copy">Press J / Space or tap SA Node as the cyan ring converges.</span>
+        </div>
+        <div class="legend-item av">
+          <strong>2. AV NODE (Ventricles)</strong>
+          <span id="legend-av-copy">Follow with K / Enter or tap AV Node on the crimson ring.</span>
+        </div>
+      </div>
+      <button id="btn-play" class="cta-btn" type="button" disabled>LOADING...</button>
+    </div>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div id="gameover-overlay" class="overlay-screen hidden">
+    <div class="modal-card">
+      <div class="title-kicker" style="color:#fb7185;">Perfusion Failure</div>
+      <h2 class="game-title" style="font-size:clamp(26px,4.5vw,38px);">STAMINA DEPLETED</h2>
+      <p id="gameover-reason" class="title-desc">
+        Valve backflow and arrhythmia drained systemic oxygen. Recalibrate the pacemaker and restart circulation.
+      </p>
+      <div class="stats-row">
+        <div class="stat-pill">
+          <div class="lbl">Score</div>
+          <div id="go-score" class="val">0</div>
+        </div>
+        <div class="stat-pill">
+          <div class="lbl">Best Score</div>
+          <div id="go-best" class="val">0</div>
+        </div>
+        <div class="stat-pill">
+          <div class="lbl">Max Streak</div>
+          <div id="go-streak" class="val">0</div>
+        </div>
+      </div>
+      <button id="btn-restart" class="cta-btn" type="button">RESTART PACEMAKER</button>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

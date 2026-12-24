@@ -1,0 +1,800 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Melatonin Horizon</title>
+  <style>
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-night: #0c142b;
+      --plate-bg: rgba(14, 22, 46, 0.84);
+      --plate-border: rgba(255, 228, 196, 0.16);
+      --text-main: #f8fafc;
+      --text-muted: #b8c6e0;
+      --gold: #ffd166;
+      --sunrise: #fb923c;
+      --sky: #5ac4f0;
+      --melatonin: #a89bff;
+      --caffeine: #34d399;
+      --danger: #fb7185;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-night);
+      color: var(--text-main);
+      font-family: 'VarelaRound', system-ui, sans-serif;
+    }
+
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      display: block;
+      touch-action: none;
+      z-index: 1;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Title Overlay over the live animated circular dial */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+               max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+      background: radial-gradient(circle at center, rgba(12, 20, 43, 0.35), rgba(8, 13, 30, 0.82));
+    }
+
+    .title-card {
+      width: min(490px, 94vw);
+      background: rgba(13, 21, 44, 0.88);
+      border: 1px solid rgba(255, 218, 168, 0.28);
+      border-radius: 22px;
+      padding: 24px 26px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(10px);
+      text-align: center;
+    }
+
+    .title-eyebrow {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 6px;
+    }
+
+    .title-card h1 {
+      font-family: 'SpaceMono', monospace;
+      font-size: clamp(26px, 4.5vw, 38px);
+      margin: 0 0 8px 0;
+      background: linear-gradient(90deg, #ffd166 0%, #fb923c 48%, #a89bff 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      line-height: 1.15;
+    }
+
+    .title-desc {
+      margin: 0 0 18px 0;
+      font-size: 14px;
+      line-height: 1.48;
+      color: var(--text-muted);
+    }
+
+    .scenario-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .scenario-pill {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+      padding: 10px 12px;
+      min-height: 48px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: var(--text-main);
+      cursor: pointer;
+      text-align: left;
+      transition: border-color 0.15s, background 0.15s, transform 0.1s;
+    }
+
+    .scenario-pill:hover {
+      border-color: rgba(255, 209, 102, 0.5);
+    }
+
+    .scenario-pill.active {
+      background: rgba(255, 209, 102, 0.14);
+      border-color: var(--gold);
+    }
+
+    .pill-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .pill-meta {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: var(--melatonin);
+    }
+
+    .primary-cta {
+      width: 100%;
+      min-height: 48px;
+      border: none;
+      border-radius: 14px;
+      background: linear-gradient(90deg, #f59e0b, #fb923c);
+      color: #111827;
+      font-family: 'SpaceMono', monospace;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(245, 158, 11, 0.35);
+      transition: transform 0.12s, filter 0.15s;
+    }
+
+    .primary-cta:hover {
+      filter: brightness(1.07);
+    }
+
+    .primary-cta:active {
+      transform: scale(0.98);
+    }
+
+    /* Gameplay HUD Overlay */
+    #hud-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
+               max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      display: grid;
+      grid-template-columns: 236px 1fr 256px;
+      grid-template-rows: auto 1fr;
+      gap: 10px;
+    }
+
+    .hud-plate {
+      pointer-events: auto;
+      background: var(--plate-bg);
+      border: 1px solid var(--plate-border);
+      border-radius: 16px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
+    }
+
+    .hud-top-bar {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 14px;
+      min-height: 48px;
+    }
+
+    .top-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .scenario-title {
+      font-family: 'SpaceMono', monospace;
+      font-size: 15px;
+      color: var(--gold);
+    }
+
+    .day-badge {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(168, 155, 255, 0.18);
+      border: 1px solid rgba(168, 155, 255, 0.38);
+      color: #e0dbff;
+    }
+
+    .briefing-strip {
+      font-size: 13px;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ghost-btn {
+      min-height: 36px;
+      padding: 6px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-main);
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .ghost-btn:hover {
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    /* Left Telemetry Panel */
+    .metrics-panel {
+      grid-column: 1;
+      grid-row: 2;
+      align-self: center;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .panel-heading {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin: 0;
+    }
+
+    .metric-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .metric-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 13px;
+    }
+
+    .metric-head strong {
+      font-family: 'SpaceMono', monospace;
+      font-size: 14px;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.2s ease-out;
+    }
+
+    #metric-alignment-bar { background: linear-gradient(90deg, #5ac4f0, #34d399); }
+    #metric-cognitive-bar { background: linear-gradient(90deg, #f59e0b, #ffd166); }
+    #metric-sleep-bar { background: linear-gradient(90deg, #818cf8, #c4b5fd); }
+    #metric-jetlag-bar { background: linear-gradient(90deg, #fb923c, #fb7185); }
+
+    .jetlag-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .curve-legend {
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      padding-top: 9px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* Right Control Panel */
+    .controls-panel {
+      grid-column: 3;
+      grid-row: 2;
+      align-self: center;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .token-tabs {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+
+    .token-tab {
+      min-height: 40px;
+      padding: 6px 8px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-main);
+      font-size: 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+
+    .token-tab.active {
+      border-color: var(--gold);
+      background: rgba(255, 209, 102, 0.16);
+      color: #fff;
+    }
+
+    .token-tab.muted-token {
+      opacity: 0.58;
+    }
+
+    .token-detail {
+      background: rgba(8, 14, 30, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .token-detail-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    #token-ctrl-title {
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    #token-ctrl-time {
+      font-family: 'SpaceMono', monospace;
+      font-size: 16px;
+      color: var(--gold);
+    }
+
+    #token-ctrl-hint {
+      font-size: 12px;
+      line-height: 1.38;
+      color: var(--text-muted);
+      margin: 0;
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .step-btn {
+      min-width: 42px;
+      min-height: 38px;
+      padding: 0 5px;
+      flex-shrink: 0;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    #token-slider {
+      flex: 1;
+      min-width: 0;
+      width: 100%;
+      accent-color: #ffd166;
+      height: 6px;
+      cursor: pointer;
+    }
+
+    .toggle-btn {
+      min-height: 38px;
+      border-radius: 10px;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      background: rgba(56, 189, 248, 0.16);
+      color: #e0f2fe;
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .toggle-btn.is-off {
+      border-color: rgba(148, 163, 184, 0.35);
+      background: rgba(148, 163, 184, 0.12);
+      color: #cbd5e1;
+    }
+
+    /* Day Summary / Victory / Game Over Modal */
+    #modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(7, 11, 24, 0.72);
+      backdrop-filter: blur(6px);
+    }
+
+    .modal-card {
+      width: min(440px, 94vw);
+      background: rgba(15, 23, 48, 0.96);
+      border: 1px solid rgba(255, 218, 168, 0.28);
+      border-radius: 20px;
+      padding: 22px 24px;
+      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.55);
+    }
+
+    .modal-card h2 {
+      font-family: 'SpaceMono', monospace;
+      font-size: 22px;
+      margin: 0 0 4px 0;
+      color: var(--gold);
+    }
+
+    .modal-sub {
+      margin: 0 0 14px 0;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .modal-stats {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .stat-chip {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .stat-chip strong {
+      font-family: 'SpaceMono', monospace;
+      font-size: 14px;
+      color: #fff;
+    }
+
+    .modal-insights {
+      list-style: none;
+      padding: 0;
+      margin: 0 0 18px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    .modal-insights li {
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.05);
+      border-left: 3px solid var(--sky);
+    }
+
+    .modal-insights li.insight-good { border-left-color: #34d399; }
+    .modal-insights li.insight-warn { border-left-color: #ffd166; }
+    .modal-insights li.insight-bad { border-left-color: #fb7185; }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+    }
+
+    .modal-actions .primary-cta {
+      flex: 1.4;
+    }
+
+    .modal-actions .ghost-btn {
+      flex: 1;
+      min-height: 48px;
+    }
+
+    /* Compact editor pane (~820px) & Landscape Phone (844x390) */
+    @media (max-width: 939px) and (orientation: landscape) {
+      #hud-layer {
+        grid-template-columns: 168px 1fr 228px;
+        padding: 8px 10px;
+        gap: 6px;
+      }
+      .hud-top-bar {
+        padding: 5px 10px;
+        min-height: 38px;
+      }
+      .briefing-strip {
+        display: none;
+      }
+      .metrics-panel, .controls-panel {
+        padding: 10px;
+        gap: 7px;
+      }
+      .curve-legend, #token-ctrl-hint {
+        display: none;
+      }
+      .primary-cta {
+        min-height: 40px;
+        font-size: 13px;
+      }
+    }
+
+    @media (max-height: 460px) {
+      .title-card, .modal-card {
+        padding: 12px 16px;
+        max-height: 94dvh;
+        overflow-y: auto;
+      }
+      .title-card h1 {
+        font-size: 22px;
+        margin-bottom: 4px;
+      }
+      .title-desc {
+        font-size: 12px;
+        margin-bottom: 10px;
+      }
+      .scenario-grid {
+        gap: 6px;
+        margin-bottom: 10px;
+      }
+      .scenario-pill {
+        padding: 6px 10px;
+        min-height: 38px;
+      }
+      .modal-card h2 {
+        font-size: 18px;
+      }
+      .modal-sub {
+        margin-bottom: 8px;
+        font-size: 12px;
+      }
+      .modal-stats {
+        gap: 6px;
+        margin-bottom: 8px;
+      }
+      .stat-chip {
+        padding: 5px 8px;
+      }
+      .modal-insights {
+        gap: 4px;
+        margin-bottom: 10px;
+        font-size: 12px;
+      }
+      .modal-insights li {
+        padding: 5px 8px;
+      }
+      .modal-actions .primary-cta,
+      .modal-actions .ghost-btn {
+        min-height: 38px;
+      }
+    }
+
+    /* Portrait Phone Layout */
+    @media (orientation: portrait) {
+      #hud-layer {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto auto 1fr auto;
+        padding: max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom)) 10px;
+        gap: 8px;
+      }
+      .hud-top-bar {
+        grid-column: 1;
+        grid-row: 1;
+        padding: 6px 10px;
+      }
+      .briefing-strip {
+        display: none;
+      }
+      .metrics-panel {
+        grid-column: 1;
+        grid-row: 2;
+        padding: 8px 10px;
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 8px;
+      }
+      .metrics-panel .panel-heading,
+      .metrics-panel .curve-legend,
+      .metrics-panel .jetlag-sub {
+        display: none;
+      }
+      .metric-head {
+        font-size: 11px;
+      }
+      .metric-head strong {
+        font-size: 12px;
+      }
+      .controls-panel {
+        grid-column: 1;
+        grid-row: 4;
+        padding: 10px;
+        gap: 8px;
+      }
+      .token-tabs {
+        grid-template-columns: repeat(4, 1fr);
+      }
+      #token-ctrl-hint {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas" aria-label="24-Hour Circadian Dial"></canvas>
+
+  <!-- Title Overlay -->
+  <div id="title-overlay">
+    <div class="title-card">
+      <div class="title-eyebrow">Chronobiology Navigator</div>
+      <h1>Melatonin Horizon</h1>
+      <p class="title-desc">
+        Align your brain's 24-hour suprachiasmatic nucleus clock to the external daylight arc.
+        Schedule morning blue-sky photons, meal anchors, and caffeine half-life—and guard your melatonin sunset from midnight screens.
+      </p>
+      <div id="title-scenarios" class="scenario-grid"></div>
+      <button id="start-btn" class="primary-cta" type="button">Begin Alignment</button>
+    </div>
+  </div>
+
+  <!-- Gameplay HUD -->
+  <div id="hud-layer" class="hidden">
+    <header class="hud-plate hud-top-bar">
+      <div class="top-left">
+        <span id="hud-scenario-name" class="scenario-title">Shifted Clock</span>
+        <span id="hud-day-badge" class="day-badge">Day 1 / 4</span>
+      </div>
+      <div id="hud-briefing" class="briefing-strip"></div>
+      <div class="top-actions">
+        <button id="mute-btn" class="ghost-btn" type="button">Audio: On</button>
+        <button id="menu-btn" class="ghost-btn" type="button">Scenarios</button>
+      </div>
+    </header>
+
+    <aside class="hud-plate metrics-panel">
+      <p class="panel-heading">Circadian Telemetry</p>
+      <div class="metric-row">
+        <div class="metric-head"><span>Alignment</span><strong id="metric-alignment-val">70%</strong></div>
+        <div class="bar-track"><div id="metric-alignment-bar" class="bar-fill" style="width:70%"></div></div>
+      </div>
+      <div class="metric-row">
+        <div class="metric-head"><span>Peak Focus</span><strong id="metric-cognitive-val">70%</strong></div>
+        <div class="bar-track"><div id="metric-cognitive-bar" class="bar-fill" style="width:70%"></div></div>
+      </div>
+      <div class="metric-row">
+        <div class="metric-head"><span>Sleep Quality</span><strong id="metric-sleep-val">70%</strong></div>
+        <div class="bar-track"><div id="metric-sleep-bar" class="bar-fill" style="width:70%"></div></div>
+      </div>
+      <div class="metric-row">
+        <div class="metric-head"><span>Social Jet Lag</span><strong id="metric-jetlag-val">14%</strong></div>
+        <div class="bar-track"><div id="metric-jetlag-bar" class="bar-fill" style="width:14%"></div></div>
+        <div id="metric-jetlag-effect" class="jetlag-sub">Steady · 94% power</div>
+      </div>
+      <div class="curve-legend">
+        <div class="legend-item"><span class="legend-dot" style="background:#ffd166"></span>Cortisol</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#a89bff"></span>Melatonin</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#34d399"></span>Caffeine ½</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#f48c5f"></span>Adenosine</div>
+      </div>
+    </aside>
+
+    <aside class="hud-plate controls-panel">
+      <p class="panel-heading">Dial Schedule (Drag Ring)</p>
+      <div class="token-tabs">
+        <button class="token-tab active" data-token-select="light" type="button">Sun</button>
+        <button class="token-tab" data-token-select="meal" type="button">Meal</button>
+        <button class="token-tab" data-token-select="caffeine" type="button">Caffeine</button>
+        <button class="token-tab" data-token-select="phone" type="button">Phone</button>
+      </div>
+      <div class="token-detail">
+        <div class="token-detail-head">
+          <span id="token-ctrl-title">Morning Light</span>
+          <span id="token-ctrl-time">07:00</span>
+        </div>
+        <p id="token-ctrl-hint">Blue-sky photons reset SCN &amp; start the 14h melatonin countdown.</p>
+        <div class="slider-row">
+          <button id="step-minus-btn" class="step-btn" type="button" aria-label="Earlier 15 minutes">−15m</button>
+          <input id="token-slider" type="range" min="0" max="23.75" step="0.25" value="7" aria-label="Token hour">
+          <button id="step-plus-btn" class="step-btn" type="button" aria-label="Later 15 minutes">+15m</button>
+        </div>
+        <button id="token-toggle-btn" class="toggle-btn hidden" type="button">Turn Off</button>
+      </div>
+      <button id="run-day-btn" class="primary-cta" type="button">Simulate Day 1</button>
+    </aside>
+  </div>
+
+  <!-- Summary / Victory / Game Over Modal -->
+  <div id="modal-overlay" class="hidden">
+    <div class="modal-card">
+      <h2 id="modal-title">Day 1 Complete</h2>
+      <p id="modal-subtitle" class="modal-sub"></p>
+      <div id="modal-stats" class="modal-stats"></div>
+      <ul id="modal-insights" class="modal-insights"></ul>
+      <div class="modal-actions">
+        <button id="modal-primary-btn" class="primary-cta" type="button">Next Day</button>
+        <button id="modal-secondary-btn" class="ghost-btn" type="button">Restart</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

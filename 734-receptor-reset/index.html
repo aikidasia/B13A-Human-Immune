@@ -1,0 +1,785 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Receptor Reset</title>
+  <style>
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-cream: #F7F3EC;
+      --card-bg: rgba(252, 249, 244, 0.92);
+      --card-border: rgba(48, 62, 78, 0.14);
+      --ink: #26303D;
+      --ink-muted: #5C6B7A;
+      --social: #E47864;
+      --mastery: #4FA881;
+      --ratpark: #558CD1;
+      --routine: #D49B38;
+      --spike: #D93E87;
+      --teal: #3B9B8E;
+      --shadow-soft: 0 6px 20px rgba(38, 48, 61, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-cream);
+      color: var(--ink);
+      font-family: 'VarelaRound', system-ui, sans-serif;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      transition: filter 0.35s ease;
+    }
+
+    #game-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* HUD Overlay Layer */
+    #hud-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    #hud-layer.hidden {
+      display: none;
+    }
+
+    /* Top HUD Stack (Bar + Banner) */
+    .hud-top-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+    }
+
+    /* Top HUD Row */
+    .hud-top {
+      display: grid;
+      grid-template-columns: 1fr minmax(260px, 480px) 1fr;
+      align-items: start;
+      gap: 12px;
+      width: 100%;
+    }
+
+    .hud-card {
+      background: var(--card-bg);
+      border: 1.5px solid var(--card-border);
+      border-radius: 16px;
+      box-shadow: var(--shadow-soft);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      pointer-events: auto;
+    }
+
+    .stats-card {
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      justify-self: start;
+    }
+
+    .stat-block {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .stat-label {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+    }
+
+    .stat-value {
+      font-family: 'SpaceMono', monospace;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.1;
+    }
+
+    .stat-value.energy-val {
+      color: #C78920;
+    }
+
+    .stat-divider {
+      width: 1px;
+      height: 28px;
+      background: rgba(38, 48, 61, 0.12);
+    }
+
+    /* Dual-Waveform Oscilloscope Card */
+    .wave-card {
+      padding: 8px 14px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      justify-self: center;
+      width: 100%;
+    }
+
+    .wave-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .wave-legend {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .legend-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .legend-dot.baseline { background: var(--teal); }
+    .legend-dot.dopamine { background: var(--spike); }
+
+    .wave-canvas-wrap {
+      position: relative;
+      width: 100%;
+      height: 62px;
+      border-radius: 10px;
+      background: rgba(240, 235, 226, 0.85);
+      border: 1px solid rgba(38, 48, 61, 0.09);
+      overflow: hidden;
+    }
+
+    #waveform-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .stability-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--ink-muted);
+    }
+
+    .stability-track {
+      flex: 1;
+      height: 7px;
+      border-radius: 999px;
+      background: rgba(38, 48, 61, 0.1);
+      overflow: hidden;
+    }
+
+    .stability-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #52B39C, #3B9B8E);
+      transition: width 0.15s linear;
+    }
+
+    /* Top-right controls */
+    .hud-actions {
+      display: flex;
+      gap: 8px;
+      justify-self: end;
+    }
+
+    .icon-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      border: 1.5px solid var(--card-border);
+      background: var(--card-bg);
+      color: var(--ink);
+      font-family: 'SpaceMono', monospace;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: var(--shadow-soft);
+      pointer-events: auto;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .icon-btn:hover { background: #FFFFFF; }
+    .icon-btn:active { transform: scale(0.94); }
+
+    /* Storm / Status Banner */
+    #status-banner {
+      align-self: center;
+      margin-top: 8px;
+      padding: 7px 16px;
+      border-radius: 999px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      background: rgba(252, 249, 244, 0.94);
+      border: 1.5px solid rgba(38, 48, 61, 0.15);
+      color: var(--ink);
+      box-shadow: var(--shadow-soft);
+      opacity: 0;
+      transform: translateY(-6px);
+      transition: opacity 0.22s ease, transform 0.22s ease, background 0.2s ease, border-color 0.2s ease;
+      pointer-events: none;
+      text-align: center;
+      max-width: 92vw;
+    }
+
+    #status-banner.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    #status-banner.storm {
+      background: rgba(217, 62, 135, 0.94);
+      border-color: #9F1E5B;
+      color: #FFFFFF;
+    }
+
+    #status-banner.warning {
+      background: rgba(243, 184, 72, 0.95);
+      border-color: #B97D16;
+      color: #26303D;
+    }
+
+    #status-banner.positive {
+      background: rgba(79, 168, 129, 0.95);
+      border-color: #2E7D5B;
+      color: #FFFFFF;
+    }
+
+    /* Bottom Palette Bar */
+    .hud-bottom {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+    }
+
+    .palette-bar {
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 20px;
+      max-width: 100%;
+      flex-wrap: nowrap;
+    }
+
+    .tool-btn {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      min-height: 52px;
+      min-width: 142px;
+      border-radius: 14px;
+      border: 2px solid transparent;
+      background: rgba(255, 255, 255, 0.72);
+      color: var(--ink);
+      cursor: pointer;
+      text-align: left;
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease, opacity 0.15s ease;
+      font-family: 'VarelaRound', sans-serif;
+    }
+
+    .tool-btn:hover {
+      background: #FFFFFF;
+      transform: translateY(-2px);
+    }
+
+    .tool-btn:active {
+      transform: scale(0.96);
+    }
+
+    .tool-btn.selected {
+      background: #FFFFFF;
+      border-color: var(--tool-color, var(--teal));
+      box-shadow: 0 4px 14px rgba(38, 48, 61, 0.12);
+    }
+
+    .tool-btn.unaffordable {
+      opacity: 0.52;
+    }
+
+    .tool-btn.spike-btn {
+      background: rgba(253, 236, 245, 0.92);
+      border: 2px dashed rgba(217, 62, 135, 0.45);
+    }
+
+    .tool-btn.spike-btn.selected,
+    .tool-btn.spike-btn:hover {
+      background: #FFF0F7;
+      border-color: var(--spike);
+    }
+
+    .tool-icon {
+      width: 34px;
+      height: 34px;
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+
+    .tool-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 0;
+    }
+
+    .tool-name {
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1.15;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    .tool-sub {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      color: var(--ink-muted);
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+
+    .tool-cost {
+      margin-left: auto;
+      flex-shrink: 0;
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(38, 48, 61, 0.08);
+      color: var(--ink);
+    }
+
+    .tool-btn.spike-btn .tool-cost {
+      background: rgba(217, 62, 135, 0.16);
+      color: #B02467;
+    }
+
+    /* Fullscreen Overlays (Title, Pause, End) */
+    .overlay-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(244, 238, 229, 0.62);
+      backdrop-filter: blur(5px);
+      -webkit-backdrop-filter: blur(5px);
+      pointer-events: auto;
+    }
+
+    .overlay-backdrop.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      width: min(560px, 94vw);
+      background: rgba(254, 252, 248, 0.96);
+      border: 2px solid rgba(48, 62, 78, 0.14);
+      border-radius: 26px;
+      padding: 28px 30px;
+      box-shadow: 0 20px 54px rgba(38, 48, 61, 0.14);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .modal-eyebrow {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--teal);
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(59, 155, 142, 0.12);
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: clamp(30px, 5vw, 44px);
+      line-height: 1.08;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+
+    .modal-subtitle {
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.5;
+      color: var(--ink-muted);
+      max-width: 460px;
+    }
+
+    .legend-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      width: 100%;
+    }
+
+    .mini-card {
+      background: rgba(245, 240, 232, 0.85);
+      border: 1px solid rgba(38, 48, 61, 0.09);
+      border-radius: 14px;
+      padding: 10px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .mini-card img {
+      width: 38px;
+      height: 38px;
+      object-fit: contain;
+    }
+
+    .mini-card strong {
+      font-size: 12px;
+      color: var(--ink);
+    }
+
+    .mini-card span {
+      font-size: 11px;
+      color: var(--ink-muted);
+      line-height: 1.3;
+    }
+
+    .primary-btn {
+      border: none;
+      border-radius: 16px;
+      padding: 14px 32px;
+      min-height: 50px;
+      min-width: 200px;
+      background: linear-gradient(135deg, #43A494, #35897C);
+      color: #FFFFFF;
+      font-family: 'SpaceMono', monospace;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(59, 155, 142, 0.28);
+      transition: transform 0.14s ease, filter 0.15s ease;
+    }
+
+    .primary-btn:hover { filter: brightness(1.06); transform: translateY(-1px); }
+    .primary-btn:active { transform: scale(0.97); }
+    .primary-btn:disabled { opacity: 0.55; cursor: wait; }
+
+    .secondary-btn {
+      border: 1.5px solid rgba(38, 48, 61, 0.2);
+      border-radius: 14px;
+      padding: 11px 22px;
+      min-height: 44px;
+      background: #FFFFFF;
+      color: var(--ink);
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      width: 100%;
+    }
+
+    .summary-stat {
+      background: rgba(245, 240, 232, 0.9);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .summary-stat span {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+    }
+
+    .summary-stat strong {
+      font-family: 'SpaceMono', monospace;
+      font-size: 20px;
+      color: var(--ink);
+    }
+
+    /* Compact Landscape Phone & Narrow Editor Pane Responsive Rules */
+    @media (max-width: 900px) {
+      .hud-top {
+        grid-template-columns: auto 1fr auto;
+        gap: 8px;
+      }
+      .stats-card {
+        padding: 7px 10px;
+        gap: 9px;
+      }
+      .stat-value { font-size: 15px; }
+      .wave-canvas-wrap { height: 50px; }
+      .tool-btn {
+        min-width: 104px;
+        padding: 6px 8px;
+        gap: 6px;
+        min-height: 46px;
+      }
+      .tool-icon { width: 28px; height: 28px; }
+      .tool-name { font-size: 12px; }
+      .tool-sub { font-size: 9px; }
+    }
+
+    @media (max-height: 450px) {
+      #hud-layer { padding: 6px 12px; }
+      .wave-canvas-wrap { height: 38px; }
+      .wave-card { padding: 5px 10px 6px; gap: 3px; }
+      .wave-header { font-size: 10px; }
+      .palette-bar { padding: 5px 8px; gap: 6px; }
+      .tool-btn { min-height: 44px; min-width: 96px; padding: 5px 8px; }
+      .tool-sub { display: none; }
+      .modal-card { padding: 16px 20px; gap: 10px; }
+      .legend-grid { display: none; }
+    }
+
+    @media (max-width: 600px) {
+      .hud-top {
+        grid-template-columns: 1fr auto;
+      }
+      .wave-card {
+        grid-column: 1 / -1;
+        order: 3;
+      }
+      .palette-bar {
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .tool-btn {
+        min-width: calc(33% - 6px);
+        flex: 1 1 auto;
+      }
+      .legend-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Live Gameplay HUD -->
+  <div id="hud-layer" class="hidden">
+    <div class="hud-top-stack">
+      <div class="hud-top">
+        <div class="hud-card stats-card">
+          <div class="stat-block">
+            <span class="stat-label">Cycle</span>
+            <span class="stat-value" id="hud-cycle">1</span>
+          </div>
+          <div class="stat-divider"></div>
+          <div class="stat-block">
+            <span class="stat-label">Energy</span>
+            <span class="stat-value energy-val" id="hud-energy">6/12</span>
+          </div>
+          <div class="stat-divider"></div>
+          <div class="stat-block">
+            <span class="stat-label">Score</span>
+            <span class="stat-value" id="hud-score">0</span>
+          </div>
+        </div>
+
+        <div class="hud-card wave-card">
+          <div class="wave-header">
+            <div class="wave-legend">
+              <span class="legend-item"><i class="legend-dot baseline"></i>BASE <span id="hud-baseline">38%</span></span>
+              <span class="legend-item"><i class="legend-dot dopamine"></i>SPIKE <span id="hud-dopamine">42%</span></span>
+            </div>
+            <span id="hud-target-label">GOAL 80%+</span>
+          </div>
+          <div class="wave-canvas-wrap">
+            <canvas id="waveform-canvas"></canvas>
+          </div>
+          <div class="stability-row">
+            <span id="hud-stability-label">STABILITY LOCK</span>
+            <div class="stability-track"><div class="stability-fill" id="hud-stability-fill"></div></div>
+            <span id="hud-stability-pct">0%</span>
+          </div>
+        </div>
+
+        <div class="hud-actions">
+          <button class="icon-btn" id="btn-mute" title="Toggle Audio (M)" aria-label="Toggle Audio"></button>
+          <button class="icon-btn" id="btn-pause" title="Pause (P)" aria-label="Pause">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+              <rect x="3" y="2.5" width="3.5" height="11" rx="1.2" />
+              <rect x="9.5" y="2.5" width="3.5" height="11" rx="1.2" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="status-banner"></div>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="hud-card palette-bar" id="palette-bar"></div>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div id="title-overlay" class="overlay-backdrop">
+    <div class="modal-card">
+      <div class="modal-eyebrow">Behavioral Neuroscience Sim</div>
+      <h1 class="modal-title">Receptor Reset</h1>
+      <p class="modal-subtitle">
+        Artificial spikes flood receptors and turn everyday life gray. Design a rich <strong>Rat Park</strong> of healthy habits to rebuild your baseline joy to <strong>80%+</strong> and outlast Dopamine Storms.
+      </p>
+      <div class="legend-grid">
+        <div class="mini-card">
+          <img src="assets/sprites/node_social.png" alt="Healthy Habits">
+          <strong>Healthy Habits</strong>
+          <span>Gently rebuild baseline sensitivity &amp; link synergies</span>
+        </div>
+        <div class="mini-card">
+          <img src="assets/sprites/node_ratpark.png" alt="Rat Park Sanctuary">
+          <strong>Rat Park</strong>
+          <span>Boosts neighbors &amp; shields against storms</span>
+        </div>
+        <div class="mini-card">
+          <img src="assets/sprites/node_spike.png" alt="Artificial Spike">
+          <strong>Hyper-Stimuli</strong>
+          <span>Instant energy rush, but crashes baseline joy</span>
+        </div>
+      </div>
+      <button id="btn-start" class="primary-btn" disabled>Loading...</button>
+    </div>
+  </div>
+
+  <!-- Pause Overlay -->
+  <div id="pause-overlay" class="overlay-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-eyebrow">Paused</div>
+      <h2 class="modal-title">Session Paused</h2>
+      <p class="modal-subtitle">Take a breath. Sustainable dopamine recovery happens one deliberate choice at a time.</p>
+      <div class="btn-row">
+        <button id="btn-resume" class="primary-btn">Resume</button>
+        <button id="btn-pause-restart" class="secondary-btn">Restart</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Victory / Burnout Overlay -->
+  <div id="end-overlay" class="overlay-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-eyebrow" id="end-eyebrow">Outcome</div>
+      <h2 class="modal-title" id="end-title">Receptor Reset!</h2>
+      <p class="modal-subtitle" id="end-message"></p>
+      <div class="summary-grid">
+        <div class="summary-stat"><span>Final Baseline</span><strong id="end-baseline">0%</strong></div>
+        <div class="summary-stat"><span>Score</span><strong id="end-score">0</strong></div>
+        <div class="summary-stat"><span>Storms Resisted</span><strong id="end-resisted">0</strong></div>
+        <div class="summary-stat"><span>Artificial Spikes</span><strong id="end-spikes">0</strong></div>
+      </div>
+      <button id="btn-restart" class="primary-btn">Play Again</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

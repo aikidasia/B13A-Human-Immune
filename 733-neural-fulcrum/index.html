@@ -1,0 +1,764 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Neural Fulcrum</title>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #09111d;
+      --plate-bg: rgba(10, 19, 32, 0.86);
+      --plate-border: rgba(92, 234, 216, 0.28);
+      --teal: #14e3c9;
+      --teal-soft: #7ff5e6;
+      --amber: #ff9f1c;
+      --crimson: #ff3b4e;
+      --text-main: #e8f4f8;
+      --text-muted: #93b0c4;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', system-ui, sans-serif;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    }
+
+    /* --- TOP HUD --- */
+    .hud-top {
+      display: grid;
+      grid-template-columns: minmax(140px, 1fr) minmax(170px, 1.15fr) minmax(140px, 1fr);
+      align-items: start;
+      gap: 10px;
+      transition: opacity 0.25s ease;
+    }
+
+    .hud-top.hidden,
+    .hud-bottom.hidden {
+      opacity: 0;
+      pointer-events: none;
+      visibility: hidden;
+    }
+
+    .hud-card {
+      background: var(--plate-bg);
+      border: 1px solid var(--plate-border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+    }
+
+    .hud-card.stress-card {
+      border-color: rgba(255, 159, 28, 0.38);
+    }
+
+    .hud-card.calm-card {
+      border-color: rgba(20, 227, 201, 0.38);
+    }
+
+    .hud-label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 5px;
+    }
+
+    .label-amber { color: var(--amber); }
+    .label-crimson { color: var(--crimson); }
+    .label-teal { color: var(--teal); }
+    .label-muted { color: var(--text-muted); }
+
+    .meter-track {
+      position: relative;
+      height: 10px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .meter-fill {
+      height: 100%;
+      width: 50%;
+      border-radius: 999px;
+      transition: width 0.1s linear;
+    }
+
+    .meter-fill.stress {
+      background: linear-gradient(90deg, #ff9f1c, #ff3b4e);
+      box-shadow: 0 0 10px rgba(255, 90, 54, 0.65);
+    }
+
+    .meter-fill.calm {
+      background: linear-gradient(90deg, #00b4d8, #14e3c9);
+      box-shadow: 0 0 10px rgba(20, 227, 201, 0.6);
+    }
+
+    .meter-fill.loop {
+      background: linear-gradient(90deg, #00a8c6, #14e3c9, #9bf6ff);
+      box-shadow: 0 0 12px rgba(20, 227, 201, 0.7);
+    }
+
+    .hud-center-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 5px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .phase-pill {
+      font-weight: 700;
+      color: var(--teal-soft);
+      font-size: 12px;
+      letter-spacing: 0.05em;
+    }
+
+    .hud-right-wrap {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .hud-right-wrap .hud-card {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .resilience-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 5px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .resilience-pips {
+      display: flex;
+      gap: 4px;
+    }
+
+    .res-pip {
+      width: 18px;
+      height: 6px;
+      border-radius: 3px;
+      background: rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+    }
+
+    .res-pip-fill {
+      height: 100%;
+      background: var(--teal);
+      transition: width 0.12s linear;
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      width: 44px;
+      height: 44px;
+      flex-shrink: 0;
+      border-radius: 10px;
+      border: 1px solid var(--plate-border);
+      background: var(--plate-bg);
+      color: var(--teal-soft);
+      font-family: inherit;
+      font-size: 18px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+      transition: transform 0.1s ease, border-color 0.15s ease;
+    }
+
+    .icon-btn:active { transform: scale(0.94); }
+
+    /* --- STATUS CHIPS & BRAIN FREEZE BANNER --- */
+    .status-strip {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 6px;
+      min-height: 28px;
+    }
+
+    .status-chip {
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      background: rgba(255, 159, 28, 0.2);
+      border: 1px solid var(--amber);
+      color: #ffd180;
+      box-shadow: 0 0 12px rgba(255, 159, 28, 0.35);
+    }
+
+    .status-chip.freeze {
+      background: rgba(255, 59, 78, 0.28);
+      border-color: var(--crimson);
+      color: #ffd6dc;
+      animation: pulseWarn 0.7s infinite alternate;
+    }
+
+    .status-chip.teal {
+      background: rgba(20, 227, 201, 0.18);
+      border-color: var(--teal);
+      color: var(--teal-soft);
+    }
+
+    @keyframes pulseWarn {
+      from { transform: scale(1); box-shadow: 0 0 8px rgba(255, 59, 78, 0.4); }
+      to { transform: scale(1.04); box-shadow: 0 0 18px rgba(255, 59, 78, 0.85); }
+    }
+
+    /* --- PHONE NOTIFICATIONS LAYER --- */
+    #notif-layer {
+      position: fixed;
+      top: 96px;
+      right: max(14px, env(safe-area-inset-right));
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 14;
+      pointer-events: none;
+      max-width: 240px;
+    }
+
+    .phone-notif {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(28, 16, 18, 0.92);
+      border: 1.5px solid var(--amber);
+      border-radius: 10px;
+      padding: 8px 11px;
+      min-height: 46px;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(255, 90, 54, 0.32);
+      animation: notifSlide 0.22s ease-out;
+      transition: transform 0.1s ease, border-color 0.15s ease;
+    }
+
+    .phone-notif:hover { border-color: #ffd180; transform: translateX(-2px); }
+    .phone-notif:active { transform: scale(0.96); }
+
+    .notif-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--crimson);
+      box-shadow: 0 0 8px var(--crimson);
+      flex-shrink: 0;
+    }
+
+    .notif-body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .notif-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #ffdfb0;
+      line-height: 1.15;
+    }
+
+    .notif-sub {
+      font-size: 11px;
+      color: #ff9f7f;
+      margin-top: 2px;
+    }
+
+    .notif-dismiss {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--amber);
+      border: 1px solid rgba(255, 159, 28, 0.45);
+      border-radius: 6px;
+      padding: 3px 6px;
+      flex-shrink: 0;
+    }
+
+    @keyframes notifSlide {
+      from { opacity: 0; transform: translateX(24px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    /* --- BOTTOM RECOVERY & BREATHE BAR --- */
+    .hud-bottom {
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+      gap: 10px;
+      flex-wrap: wrap;
+      transition: opacity 0.25s ease;
+    }
+
+    .action-btn {
+      pointer-events: auto;
+      position: relative;
+      overflow: hidden;
+      min-width: 112px;
+      min-height: 48px;
+      padding: 7px 14px;
+      border-radius: 10px;
+      border: 1.5px solid rgba(20, 227, 201, 0.55);
+      background: rgba(9, 24, 38, 0.9);
+      color: var(--text-main);
+      font-family: inherit;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+      transition: transform 0.1s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .action-btn:hover:not(:disabled) {
+      border-color: var(--teal);
+      box-shadow: 0 0 16px rgba(20, 227, 201, 0.35);
+    }
+
+    .action-btn:active:not(:disabled) { transform: scale(0.95); }
+
+    .action-btn:disabled {
+      opacity: 0.58;
+      cursor: default;
+      border-color: rgba(147, 176, 196, 0.25);
+    }
+
+    .action-btn .cd-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(6, 12, 22, 0.72);
+      transform-origin: bottom;
+      transform: scaleY(0);
+      pointer-events: none;
+    }
+
+    .action-btn .btn-title {
+      position: relative;
+      z-index: 1;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: var(--teal-soft);
+    }
+
+    .action-btn .btn-sub {
+      position: relative;
+      z-index: 1;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .action-btn.breath-btn {
+      min-width: 152px;
+      border-color: rgba(127, 245, 230, 0.75);
+      background: linear-gradient(180deg, rgba(16, 56, 72, 0.94), rgba(9, 32, 46, 0.94));
+    }
+
+    .action-btn.breath-btn.urgent {
+      border-color: #ff6b78;
+      background: linear-gradient(180deg, rgba(96, 20, 34, 0.96), rgba(48, 12, 24, 0.96));
+      box-shadow: 0 0 22px rgba(255, 59, 78, 0.75);
+      animation: pulseWarn 0.65s infinite alternate;
+    }
+
+    .breath-progress {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 4px;
+      width: 0%;
+      background: var(--teal);
+      z-index: 2;
+      transition: width 0.06s linear;
+    }
+
+    /* --- TITLE & END OVERLAYS --- */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: radial-gradient(circle at center, rgba(8, 16, 28, 0.42) 0%, rgba(6, 11, 20, 0.78) 100%);
+      pointer-events: auto;
+      transition: opacity 0.25s ease;
+    }
+
+    .modal-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+      visibility: hidden;
+    }
+
+    .modal-panel {
+      width: min(520px, 94vw);
+      background: rgba(10, 20, 34, 0.93);
+      border: 1.5px solid rgba(20, 227, 201, 0.45);
+      border-radius: 16px;
+      padding: 24px 26px;
+      text-align: center;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.65), 0 0 36px rgba(20, 227, 201, 0.14);
+      backdrop-filter: blur(8px);
+    }
+
+    .modal-panel.burnout {
+      border-color: rgba(255, 90, 54, 0.6);
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.7), 0 0 36px rgba(255, 59, 78, 0.2);
+    }
+
+    .modal-eyebrow {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--amber);
+      margin-bottom: 6px;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: clamp(30px, 5vw, 44px);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      line-height: 1.05;
+      background: linear-gradient(90deg, #ff9f1c 0%, #e8f4f8 48%, #14e3c9 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .modal-premise {
+      margin: 12px auto 18px;
+      font-size: 15px;
+      line-height: 1.45;
+      color: #c8dde8;
+      max-width: 440px;
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin: 0 0 20px;
+      text-align: left;
+    }
+
+    .control-item {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(147, 176, 196, 0.18);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 13px;
+      color: #d4e8f2;
+    }
+
+    .control-item strong {
+      display: block;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--teal);
+      margin-bottom: 2px;
+    }
+
+    .primary-cta {
+      pointer-events: auto;
+      min-width: 200px;
+      min-height: 50px;
+      padding: 12px 28px;
+      border-radius: 10px;
+      border: 1.5px solid var(--teal);
+      background: linear-gradient(135deg, #0d9488, #14e3c9);
+      color: #06141f;
+      font-family: inherit;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 0 24px rgba(20, 227, 201, 0.45);
+      transition: transform 0.12s ease, box-shadow 0.15s ease;
+    }
+
+    .primary-cta:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 0 32px rgba(20, 227, 201, 0.7);
+    }
+
+    .primary-cta:active:not(:disabled) { transform: scale(0.97); }
+    .primary-cta:disabled { opacity: 0.5; cursor: wait; }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin: 16px 0 20px;
+    }
+
+    .stat-box {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(147, 176, 196, 0.2);
+      border-radius: 10px;
+      padding: 10px;
+    }
+
+    .stat-val {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--teal-soft);
+    }
+
+    .stat-lbl {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* Compact phone landscape adjustments */
+    @media (max-height: 460px) {
+      #ui-layer { padding: 6px 10px; }
+      .hud-card { padding: 5px 9px; }
+      .hud-label-row { font-size: 11px; margin-bottom: 3px; }
+      .meter-track { height: 7px; }
+      .action-btn { min-width: 96px; min-height: 44px; padding: 4px 10px; }
+      .action-btn.breath-btn { min-width: 128px; }
+      .modal-panel { padding: 14px 18px; }
+      .modal-premise { margin: 6px auto 10px; font-size: 13px; }
+      .controls-grid { margin-bottom: 12px; gap: 6px; }
+      .control-item { padding: 5px 8px; font-size: 12px; }
+      #notif-layer { top: 68px; max-width: 200px; }
+    }
+
+    @media (max-width: 640px) {
+      .hud-top { grid-template-columns: 1fr 1fr; gap: 6px; }
+      .hud-center-card { grid-column: 1 / -1; order: -1; }
+      .controls-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-layer">
+    <div class="hud-top-stack">
+    <!-- Top HUD -->
+    <div id="hud-top" class="hud-top hidden">
+      <div class="hud-card stress-card">
+        <div class="hud-label-row">
+          <span class="label-amber">Sympathetic Stress</span>
+          <span id="hud-stress-val" class="label-amber">25%</span>
+        </div>
+        <div class="meter-track">
+          <div id="hud-stress-bar" class="meter-fill stress" style="width: 25%"></div>
+        </div>
+        <div class="hud-center-meta">
+          <span>Amygdala Load</span>
+          <span id="hud-chronic-val">Loop: 0</span>
+        </div>
+      </div>
+
+      <div class="hud-card hud-center-card">
+        <div class="hud-label-row">
+          <span class="label-teal">Cortisol Loop Break</span>
+          <span id="hud-loop-val" class="label-teal">0%</span>
+        </div>
+        <div class="meter-track">
+          <div id="hud-loop-bar" class="meter-fill loop" style="width: 0%"></div>
+        </div>
+        <div class="hud-center-meta">
+          <span id="hud-phase-pill" class="phase-pill">PHASE 1 · ACUTE ALARM</span>
+          <span id="hud-score-val">SCORE 0</span>
+        </div>
+      </div>
+
+      <div class="hud-right-wrap">
+        <div class="hud-card calm-card">
+          <div class="hud-label-row">
+            <span class="label-teal">Prefrontal Calm</span>
+            <span id="hud-calm-val" class="label-teal">65%</span>
+          </div>
+          <div class="meter-track">
+            <div id="hud-calm-bar" class="meter-fill calm" style="width: 65%"></div>
+          </div>
+          <div class="resilience-row">
+            <span>Integrity</span>
+            <div class="resilience-pips">
+              <div class="res-pip"><div id="res-pip-0" class="res-pip-fill" style="width:100%"></div></div>
+              <div class="res-pip"><div id="res-pip-1" class="res-pip-fill" style="width:100%"></div></div>
+              <div class="res-pip"><div id="res-pip-2" class="res-pip-fill" style="width:100%"></div></div>
+            </div>
+          </div>
+        </div>
+        <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle Audio" title="Toggle Audio">🔊</button>
+      </div>
+    </div>
+
+    <!-- Status Chips -->
+    <div id="status-strip" class="status-strip"></div>
+    </div>
+
+    <!-- Bottom Recovery & Breathe Controls -->
+    <div id="hud-bottom" class="hud-bottom hidden">
+      <button id="btn-sleep" class="action-btn" type="button">
+        <div class="cd-overlay" id="cd-sleep"></div>
+        <span class="btn-title">[1] SLEEP</span>
+        <span class="btn-sub">Clear Loop</span>
+      </button>
+      <button id="btn-move" class="action-btn" type="button">
+        <div class="cd-overlay" id="cd-move"></div>
+        <span class="btn-title">[2] MOVEMENT</span>
+        <span class="btn-sub">Burn Cortisol</span>
+      </button>
+      <button id="btn-social" class="action-btn" type="button">
+        <div class="cd-overlay" id="cd-social"></div>
+        <span class="btn-title">[3] SOCIAL</span>
+        <span class="btn-sub">Clear Pings</span>
+      </button>
+      <button id="btn-breath" class="action-btn breath-btn" type="button">
+        <div class="cd-overlay" id="cd-breath"></div>
+        <div class="breath-progress" id="breath-progress"></div>
+        <span class="btn-title" id="breath-title">[SPACE] BREATHE</span>
+        <span class="btn-sub" id="breath-sub">Stabilize Fulcrum</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Floating Phone Notifications -->
+  <div id="notif-layer"></div>
+
+  <!-- Title Overlay -->
+  <div id="title-overlay" class="modal-overlay">
+    <div class="modal-panel">
+      <div class="modal-eyebrow">Neuro-Balance Infographic</div>
+      <h1 class="modal-title">NEURAL FULCRUM</h1>
+      <p class="modal-premise">
+        Short bursts of cortisol sharpen focus—but chronic alarms lock the amygdala in overdrive. Balance the scale to restore prefrontal calm and break the feedback loop.
+      </p>
+      <div id="title-controls" class="controls-grid">
+        <div class="control-item">
+          <strong>Steer Stabilizer</strong>
+          A / D, Arrows, or Drag to deflect stress &amp; catch calm orbs
+        </div>
+        <div class="control-item">
+          <strong>Recovery Nodes</strong>
+          Press 1 / 2 / 3 or tap Sleep, Movement &amp; Social
+        </div>
+        <div class="control-item">
+          <strong>Deep Breath</strong>
+          Hold SPACE or Breathe to calm spikes &amp; clear Brain Freeze
+        </div>
+        <div class="control-item">
+          <strong>Phone Pings</strong>
+          Tap alerts or press X before they drain prefrontal calm
+        </div>
+      </div>
+      <button id="btn-start" class="primary-cta" type="button" disabled>LOADING...</button>
+    </div>
+  </div>
+
+  <!-- Game Over / Victory Overlay -->
+  <div id="end-overlay" class="modal-overlay hidden">
+    <div id="end-panel" class="modal-panel">
+      <div id="end-eyebrow" class="modal-eyebrow">Equilibrium Report</div>
+      <h2 id="end-title" class="modal-title">LOOP BROKEN</h2>
+      <p id="end-desc" class="modal-premise">
+        Executive prefrontal balance restored. The chronic cortisol feedback loop has been quieted.
+      </p>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div id="stat-score" class="stat-val">0</div>
+          <div class="stat-lbl">Balance Score</div>
+        </div>
+        <div class="stat-box">
+          <div id="stat-deflected" class="stat-val">0</div>
+          <div class="stat-lbl">Spikes Deflected</div>
+        </div>
+        <div class="stat-box">
+          <div id="stat-recoveries" class="stat-val">0</div>
+          <div class="stat-lbl">Recoveries Channeled</div>
+        </div>
+        <div class="stat-box">
+          <div id="stat-breaths" class="stat-val">0</div>
+          <div class="stat-lbl">Deep Breaths</div>
+        </div>
+      </div>
+      <button id="btn-restart" class="primary-cta" type="button">PLAY AGAIN</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>
