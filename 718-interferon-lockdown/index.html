@@ -1,0 +1,762 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Interferon Lockdown</title>
+  <style>
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #060912;
+      --panel-bg: rgba(8, 15, 28, 0.86);
+      --panel-border: rgba(56, 224, 255, 0.38);
+      --cyan: #38e8ff;
+      --magenta: #ff2e88;
+      --amber: #ffb830;
+      --lime: #7bff3a;
+      --text-main: #eef7ff;
+      --text-dim: #92b2cc;
+      --font-ui: 'ChakraPetch', system-ui, -apple-system, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+    }
+
+    #game-root {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-root canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Full-screen Amber Warning / Sector Secured Throb */
+    #amber-flash {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 15;
+      opacity: 0;
+      background:
+        radial-gradient(circle at 50% 50%, rgba(255, 184, 48, 0.08) 28%, rgba(255, 156, 20, 0.48) 100%);
+      box-shadow: inset 0 0 90px rgba(255, 174, 24, 0.85);
+      transition: opacity 0.18s ease-out;
+    }
+
+    #amber-flash.throbbing {
+      animation: amberThrob 0.65s ease-in-out 3;
+    }
+
+    #amber-flash.secured-glow {
+      animation: amberSecured 0.9s ease-in-out infinite;
+    }
+
+    @keyframes amberThrob {
+      0% { opacity: 0; }
+      35% { opacity: 0.95; }
+      70% { opacity: 0.25; }
+      100% { opacity: 0; }
+    }
+
+    @keyframes amberSecured {
+      0%, 100% { opacity: 0.28; }
+      50% { opacity: 0.72; }
+    }
+
+    /* UI Overlay Container */
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    }
+
+    /* Top HUD Bar */
+    #hud-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: nowrap;
+      padding-left: 52px; /* Clear host play menu button in top-left on mobile/embedded */
+      transition: opacity 0.25s ease;
+    }
+
+    #hud-top.hidden,
+    #hud-bottom.hidden {
+      opacity: 0;
+      pointer-events: none;
+      visibility: hidden;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .hud-plate {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 6px;
+      padding: 6px 12px;
+      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.6), inset 0 0 10px rgba(56, 232, 255, 0.08);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      backdrop-filter: blur(4px);
+    }
+
+    .hud-plate.amber-accent {
+      border-color: rgba(255, 184, 48, 0.55);
+    }
+
+    .hud-plate.magenta-accent {
+      border-color: rgba(255, 46, 136, 0.55);
+    }
+
+    .hud-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      line-height: 1.1;
+    }
+
+    .hud-value {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.15;
+      white-space: nowrap;
+    }
+
+    .hud-value.cyan { color: var(--cyan); }
+    .hud-value.amber { color: var(--amber); }
+    .hud-value.magenta { color: var(--magenta); }
+
+    .meter-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 112px;
+    }
+
+    .meter-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .meter-track {
+      width: 100%;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 4px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .meter-fill {
+      height: 100%;
+      width: 50%;
+      border-radius: 3px;
+      transition: width 0.12s linear;
+    }
+
+    .meter-fill.ifn {
+      background: linear-gradient(90deg, #ff9900, #ffd466);
+      box-shadow: 0 0 10px rgba(255, 184, 48, 0.75);
+    }
+
+    .meter-fill.viral {
+      background: linear-gradient(90deg, #d91668, #ff5aa5);
+      box-shadow: 0 0 10px rgba(255, 46, 136, 0.75);
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      font-weight: 700;
+      font-size: 13px;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      letter-spacing: 0.05em;
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .icon-btn:hover, .icon-btn:focus-visible {
+      border-color: var(--cyan);
+      background: rgba(24, 52, 82, 0.92);
+      outline: none;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Bottom Tactical Strip */
+    #hud-bottom {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+      transition: opacity 0.25s ease;
+    }
+
+    .hint-plate {
+      background: var(--panel-bg);
+      border: 1px solid rgba(56, 224, 255, 0.28);
+      border-radius: 6px;
+      padding: 7px 14px;
+      font-size: 13px;
+      color: #c5e3f8;
+      max-width: 760px;
+      line-height: 1.3;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+    }
+
+    .hint-plate strong {
+      color: var(--amber);
+    }
+
+    .alarm-btn {
+      pointer-events: auto;
+      background: linear-gradient(135deg, rgba(255, 160, 20, 0.26), rgba(180, 90, 0, 0.55));
+      border: 1.5px solid var(--amber);
+      color: #fff3d1;
+      font-family: var(--font-ui);
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: 0.06em;
+      min-height: 44px;
+      padding: 8px 16px;
+      border-radius: 6px;
+      cursor: pointer;
+      text-transform: uppercase;
+      box-shadow: 0 0 16px rgba(255, 184, 48, 0.35);
+      transition: transform 0.1s ease, opacity 0.15s ease, box-shadow 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .alarm-btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+      box-shadow: none;
+      border-color: rgba(255, 184, 48, 0.35);
+    }
+
+    .alarm-btn:not(:disabled):hover {
+      box-shadow: 0 0 24px rgba(255, 184, 48, 0.72);
+    }
+
+    .alarm-btn:not(:disabled):active {
+      transform: scale(0.96);
+    }
+
+    /* Fullscreen Modal Overlays (Title, Sector Clear, Game Over, Victory, Pause) */
+    .screen-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: radial-gradient(circle at 50% 45%, rgba(7, 14, 28, 0.52), rgba(4, 7, 15, 0.84));
+      pointer-events: auto;
+      transition: opacity 0.25s ease;
+    }
+
+    .screen-overlay.hidden {
+      display: none;
+      pointer-events: none;
+    }
+
+    .modal-card {
+      width: min(560px, 94vw);
+      background: linear-gradient(180deg, rgba(10, 20, 38, 0.94), rgba(6, 12, 24, 0.96));
+      border: 1.5px solid rgba(56, 232, 255, 0.55);
+      border-radius: 12px;
+      padding: 26px 28px 24px;
+      box-shadow: 0 0 42px rgba(0, 0, 0, 0.82), 0 0 24px rgba(56, 232, 255, 0.18);
+      text-align: center;
+    }
+
+    .modal-card.amber-theme {
+      border-color: rgba(255, 184, 48, 0.78);
+      box-shadow: 0 0 46px rgba(0, 0, 0, 0.85), 0 0 28px rgba(255, 184, 48, 0.28);
+    }
+
+    .modal-card.magenta-theme {
+      border-color: rgba(255, 46, 136, 0.75);
+      box-shadow: 0 0 46px rgba(0, 0, 0, 0.85), 0 0 28px rgba(255, 46, 136, 0.25);
+    }
+
+    .eyebrow {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      margin-bottom: 6px;
+    }
+
+    .eyebrow.amber { color: var(--amber); }
+    .eyebrow.magenta { color: var(--magenta); }
+
+    h1.game-title {
+      margin: 0 0 10px;
+      font-size: clamp(28px, 5vw, 44px);
+      font-weight: 700;
+      letter-spacing: 0.07em;
+      line-height: 1.05;
+      color: #ffffff;
+      text-shadow: 0 0 18px rgba(56, 232, 255, 0.55), 0 2px 4px rgba(0, 0, 0, 0.9);
+      text-transform: uppercase;
+    }
+
+    h2.modal-title {
+      margin: 0 0 10px;
+      font-size: clamp(24px, 4vw, 34px);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #ffffff;
+    }
+
+    .subtitle {
+      margin: 0 0 18px;
+      font-size: 15px;
+      line-height: 1.45;
+      color: #c2dcf2;
+    }
+
+    .legend-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 20px;
+      text-align: left;
+    }
+
+    .legend-item {
+      background: rgba(15, 29, 52, 0.75);
+      border: 1px solid rgba(56, 232, 255, 0.22);
+      border-radius: 8px;
+      padding: 10px 10px;
+    }
+
+    .legend-tag {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .legend-tag.amber { color: var(--amber); }
+    .legend-tag.magenta { color: var(--magenta); }
+    .legend-tag.lime { color: var(--lime); }
+
+    .legend-desc {
+      font-size: 12px;
+      line-height: 1.35;
+      color: #b7d2e8;
+    }
+
+    .stats-row {
+      display: flex;
+      justify-content: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin: 14px 0 20px;
+    }
+
+    .stat-chip {
+      background: rgba(15, 29, 52, 0.8);
+      border: 1px solid rgba(56, 232, 255, 0.28);
+      border-radius: 8px;
+      padding: 10px 16px;
+      min-width: 112px;
+    }
+
+    .stat-chip .hud-label {
+      margin-bottom: 3px;
+    }
+
+    .stat-chip .hud-value {
+      font-size: 20px;
+    }
+
+    .cta-row {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .primary-btn {
+      pointer-events: auto;
+      background: linear-gradient(135deg, #00b8d9, #0077b6);
+      border: 1.5px solid #6cf2ff;
+      color: #ffffff;
+      font-family: var(--font-ui);
+      font-weight: 700;
+      font-size: 17px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 12px 28px;
+      min-height: 48px;
+      border-radius: 8px;
+      cursor: pointer;
+      box-shadow: 0 0 22px rgba(56, 232, 255, 0.45);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    .primary-btn.amber {
+      background: linear-gradient(135deg, #e58e00, #b85d00);
+      border-color: #ffd670;
+      box-shadow: 0 0 22px rgba(255, 184, 48, 0.45);
+    }
+
+    .primary-btn:hover {
+      filter: brightness(1.12);
+    }
+
+    .primary-btn:active {
+      transform: scale(0.96);
+    }
+
+    .secondary-btn {
+      pointer-events: auto;
+      background: rgba(16, 30, 52, 0.88);
+      border: 1.5px solid rgba(146, 178, 204, 0.45);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 12px 22px;
+      min-height: 48px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    /* Compact banner toast for events */
+    #event-banner {
+      position: fixed;
+      top: 72px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      z-index: 24;
+      pointer-events: none;
+      background: rgba(10, 18, 32, 0.92);
+      border: 1.5px solid var(--amber);
+      border-radius: 6px;
+      padding: 7px 18px;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--amber);
+      box-shadow: 0 0 20px rgba(255, 184, 48, 0.35);
+      opacity: 0;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      white-space: nowrap;
+    }
+
+    #event-banner.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    #event-banner.danger {
+      border-color: var(--magenta);
+      color: #ff7ab6;
+      box-shadow: 0 0 20px rgba(255, 46, 136, 0.4);
+    }
+
+    #event-banner.lime {
+      border-color: var(--lime);
+      color: #b7ff8a;
+      box-shadow: 0 0 20px rgba(123, 255, 58, 0.35);
+    }
+
+    /* Responsive adjustments for compact desktop / landscape mobile */
+    @media (max-width: 900px) {
+      #hud-top {
+        padding-left: 48px;
+        gap: 6px;
+      }
+      .hud-plate {
+        padding: 5px 8px;
+        gap: 6px;
+      }
+      .hud-value {
+        font-size: 14px;
+      }
+      .meter-wrap {
+        min-width: 86px;
+      }
+      .hint-plate {
+        font-size: 12px;
+        padding: 6px 10px;
+      }
+      .modal-card {
+        padding: 16px 18px;
+      }
+      .legend-grid {
+        gap: 6px;
+        margin-bottom: 14px;
+      }
+      .legend-item {
+        padding: 7px 8px;
+      }
+      .subtitle {
+        font-size: 13px;
+        margin-bottom: 12px;
+      }
+    }
+
+    @media (max-height: 440px) {
+      #ui-layer {
+        padding: 6px 10px;
+      }
+      #event-banner {
+        top: 56px;
+        font-size: 12px;
+        padding: 5px 12px;
+      }
+      .hint-plate {
+        display: none;
+      }
+      .modal-card {
+        padding: 12px 16px;
+      }
+      h1.game-title {
+        font-size: 24px;
+        margin-bottom: 4px;
+      }
+      .legend-desc {
+        font-size: 11px;
+      }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-root"></div>
+  <div id="amber-flash" aria-hidden="true"></div>
+  <div id="event-banner" aria-live="polite"></div>
+
+  <div id="ui-layer">
+    <div id="hud-top" class="hidden">
+      <div class="hud-group">
+        <div class="hud-plate">
+          <div>
+            <div class="hud-label">Sector</div>
+            <div class="hud-value cyan" id="hud-sector">01 / 05</div>
+          </div>
+          <div style="border-left: 1px solid rgba(56,232,255,0.22); padding-left: 10px;">
+            <div class="hud-label">Breaches</div>
+            <div class="hud-value" id="hud-breaches">6</div>
+          </div>
+        </div>
+
+        <div class="hud-plate amber-accent">
+          <div class="meter-wrap">
+            <div class="meter-row">
+              <span class="hud-label">IFN Charge</span>
+              <span class="hud-value amber" id="hud-ifn-val">75</span>
+            </div>
+            <div class="meter-track"><div class="meter-fill ifn" id="hud-ifn-bar"></div></div>
+          </div>
+        </div>
+
+        <div class="hud-plate magenta-accent">
+          <div class="meter-wrap">
+            <div class="meter-row">
+              <span class="hud-label">Viral Load</span>
+              <span class="hud-value magenta" id="hud-viral-val">0%</span>
+            </div>
+            <div class="meter-track"><div class="meter-fill viral" id="hud-viral-bar"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <div class="hud-plate">
+          <div>
+            <div class="hud-label">Integrity</div>
+            <div class="hud-value" id="hud-integrity">3 / 3</div>
+          </div>
+          <div style="border-left: 1px solid rgba(56,232,255,0.22); padding-left: 10px;">
+            <div class="hud-label">Score</div>
+            <div class="hud-value cyan" id="hud-score">0</div>
+          </div>
+        </div>
+        <button class="icon-btn" id="btn-mute" type="button" aria-label="Toggle Audio">SFX</button>
+        <button class="icon-btn" id="btn-pause" type="button" aria-label="Pause Game">II</button>
+      </div>
+    </div>
+
+    <div id="hud-bottom" class="hidden">
+      <div class="hint-plate" id="hud-hint">
+        <strong>CLICK CELL</strong> to fire Interferon Lockdown (20 IFN) • <strong>CLICK RECEPTOR</strong> to seal breach (15 IFN) • <strong>CLICK ENZYME</strong> to purge glitch
+      </div>
+      <button class="alarm-btn" id="btn-alarm" type="button">
+        IFN ALARM (55)
+      </button>
+    </div>
+  </div>
+
+  <!-- Title Screen Overlay -->
+  <div id="overlay-title" class="screen-overlay">
+    <div class="modal-card">
+      <div class="eyebrow">Cellular Security Command</div>
+      <h1 class="game-title">Interferon Lockdown</h1>
+      <p class="subtitle">
+        A stray viral RNA strand has breached the membrane. Fire Interferon beacons to lock down hijacked ribosome printers, seal entry receptors, and purge mutated enzymes before cell lysis bursts the sector.
+      </p>
+      <div class="legend-grid">
+        <div class="legend-item">
+          <div class="legend-tag amber">Lockdown Beam</div>
+          <div class="legend-desc">Slows ribosome synthesis and starves viral load to 0%.</div>
+        </div>
+        <div class="legend-item">
+          <div class="legend-tag magenta">Trace Receptor</div>
+          <div class="legend-desc">Seal outer entry gates or intercept RNA strands in transit.</div>
+        </div>
+        <div class="legend-item">
+          <div class="legend-tag lime">Purge Glitches</div>
+          <div class="legend-desc">Zap rogue enzymes before they jam your security nodes.</div>
+        </div>
+      </div>
+      <div class="cta-row">
+        <button id="btn-start" class="primary-btn" type="button">Start Mission</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause Overlay -->
+  <div id="overlay-pause" class="screen-overlay hidden">
+    <div class="modal-card">
+      <div class="eyebrow">Simulation Paused</div>
+      <h2 class="modal-title">Firewall Standby</h2>
+      <p class="subtitle">Cellular conveyor feeds suspended. Resume when ready.</p>
+      <div class="cta-row">
+        <button id="btn-resume" class="primary-btn" type="button">Resume</button>
+        <button id="btn-pause-retry" class="secondary-btn" type="button">Restart Sector</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sector Secured Overlay -->
+  <div id="overlay-clear" class="screen-overlay hidden">
+    <div class="modal-card amber-theme">
+      <div class="eyebrow amber">Warning Flash • Sector Secured</div>
+      <h2 class="modal-title" id="clear-title">Sector 01 Cleared</h2>
+      <p class="subtitle" id="clear-subtitle">Viral assembly line starved. Neighboring ribosome printers locked down in time.</p>
+      <div class="stats-row">
+        <div class="stat-chip">
+          <div class="hud-label">Score</div>
+          <div class="hud-value amber" id="clear-score">0</div>
+        </div>
+        <div class="stat-chip">
+          <div class="hud-label">Cells Intact</div>
+          <div class="hud-value cyan" id="clear-intact">7 / 7</div>
+        </div>
+        <div class="stat-chip">
+          <div class="hud-label">Best Score</div>
+          <div class="hud-value" id="clear-best">0</div>
+        </div>
+      </div>
+      <div class="cta-row">
+        <button id="btn-next-sector" class="primary-btn amber" type="button">Next Sector</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over / Victory Overlay -->
+  <div id="overlay-end" class="screen-overlay hidden">
+    <div class="modal-card magenta-theme" id="end-card">
+      <div class="eyebrow magenta" id="end-eyebrow">Critical Breach</div>
+      <h2 class="modal-title" id="end-title">Tissue Lysis Failure</h2>
+      <p class="subtitle" id="end-subtitle">Too many cellular chambers ruptured under runaway viral replication.</p>
+      <div class="stats-row">
+        <div class="stat-chip">
+          <div class="hud-label">Final Score</div>
+          <div class="hud-value cyan" id="end-score">0</div>
+        </div>
+        <div class="stat-chip">
+          <div class="hud-label">Best Score</div>
+          <div class="hud-value amber" id="end-best">0</div>
+        </div>
+        <div class="stat-chip">
+          <div class="hud-label">Sector Reached</div>
+          <div class="hud-value" id="end-sector">01 / 05</div>
+        </div>
+      </div>
+      <div class="cta-row">
+        <button id="btn-retry" class="primary-btn" type="button">Retry Sector</button>
+        <button id="btn-restart-all" class="secondary-btn" type="button">New Campaign</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

@@ -1,0 +1,848 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Microbe Metropolis</title>
+  <style>
+    @font-face {
+      font-family: 'Lilita One';
+      src: url('assets/fonts/LilitaOne-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Varela Round';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --coral-deep: #3d1c2e;
+      --coral-panel: rgba(34, 24, 44, 0.86);
+      --coral-border: rgba(255, 196, 173, 0.45);
+      --aqua: #4de4d0;
+      --aqua-dark: #167a73;
+      --gold: #ffd166;
+      --berry: #c77dff;
+      --rose: #ff6b8b;
+      --cream: #fff6ec;
+      --muted: #d8c8dc;
+      --safe-top: max(12px, env(safe-area-inset-top));
+      --safe-bottom: max(12px, env(safe-area-inset-bottom));
+      --safe-left: max(12px, env(safe-area-inset-left));
+      --safe-right: max(12px, env(safe-area-inset-right));
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #23172b;
+      font-family: 'Varela Round', sans-serif;
+      color: var(--cream);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Overlay container */
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+      z-index: 10;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ===== TOP HUD ===== */
+    #hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding-left: 44px; /* Clear top-left host Play menu on phones */
+    }
+
+    .hud-stats-group {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .hud-pill {
+      background: var(--coral-panel);
+      border: 2px solid var(--coral-border);
+      border-radius: 16px;
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 4px 14px rgba(14, 7, 22, 0.45);
+      backdrop-filter: blur(6px);
+      min-height: 40px;
+    }
+
+    .hud-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      line-height: 1.1;
+    }
+
+    .hud-val {
+      font-family: 'Lilita One', sans-serif;
+      font-size: 18px;
+      color: var(--cream);
+      line-height: 1.1;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+    }
+
+    .hud-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .mini-bar-track {
+      width: 82px;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .mini-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.18s ease, background-color 0.2s ease;
+    }
+
+    .fill-aqua { background: linear-gradient(90deg, #25b8a8, #63f7e2); }
+    .fill-gold { background: linear-gradient(90deg, #f4a261, #ffd166); }
+    .fill-green { background: linear-gradient(90deg, #2ec4b6, #7ae582); }
+    .fill-rose { background: linear-gradient(90deg, #ff4d6d, #ff8fab); }
+    .fill-berry { background: linear-gradient(90deg, #9d4edd, #e0aaff); }
+
+    .diversity-dots {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+    }
+
+    .div-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      background: rgba(255, 255, 255, 0.12);
+      transition: transform 0.2s, background-color 0.2s, box-shadow 0.2s;
+    }
+
+    .div-dot.active-bifido { background: #4de4d0; border-color: #b8fff5; box-shadow: 0 0 8px #4de4d0; transform: scale(1.1); }
+    .div-dot.active-lacto { background: #ffd166; border-color: #fff2c2; box-shadow: 0 0 8px #ffd166; transform: scale(1.1); }
+    .div-dot.active-akker { background: #c77dff; border-color: #f0d6ff; box-shadow: 0 0 8px #c77dff; transform: scale(1.1); }
+
+    .hud-controls {
+      display: flex;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .icon-btn {
+      background: var(--coral-panel);
+      border: 2px solid var(--coral-border);
+      color: var(--cream);
+      border-radius: 14px;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0 12px;
+      font-family: 'Lilita One', sans-serif;
+      font-size: 15px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+      transition: transform 0.1s ease, border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .icon-btn:hover { border-color: var(--aqua); }
+    .icon-btn:active { transform: scale(0.94); }
+    .icon-btn.active {
+      background: rgba(77, 228, 208, 0.28);
+      border-color: var(--aqua);
+      color: #ffffff;
+    }
+
+    /* ===== EVENT BANNER ===== */
+    #event-banner-wrap {
+      display: flex;
+      justify-content: center;
+      margin-top: 6px;
+      min-height: 36px;
+      pointer-events: none;
+    }
+
+    #event-banner {
+      padding: 7px 18px;
+      border-radius: 999px;
+      font-family: 'Lilita One', sans-serif;
+      font-size: 16px;
+      letter-spacing: 0.04em;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+      border: 2px solid rgba(255, 255, 255, 0.45);
+      animation: bannerPulse 1.4s ease-in-out infinite;
+    }
+
+    #event-banner .event-sub {
+      font-family: 'Varela Round', sans-serif;
+      font-size: 13px;
+      font-weight: 400;
+      opacity: 0.95;
+    }
+
+    .banner-sugar { background: linear-gradient(135deg, #c9184a, #7b2cbf); color: #fff; }
+    .banner-famine { background: linear-gradient(135deg, #bc6c25, #9b2226); color: #fff; }
+    .banner-junk { background: linear-gradient(135deg, #d90429, #ff758f); color: #fff; }
+    .banner-surge { background: linear-gradient(135deg, #008b8b, #2ec4b6); color: #fff; }
+
+    @keyframes bannerPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.03); }
+    }
+
+    /* ===== BOTTOM ACTION DOCK ===== */
+    #hud-bottom {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    #energy-row {
+      pointer-events: auto;
+      background: var(--coral-panel);
+      border: 2px solid var(--coral-border);
+      border-radius: 999px;
+      padding: 4px 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+    }
+
+    #energy-track {
+      width: 140px;
+      height: 10px;
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    #energy-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #4de4d0, #ffd166);
+      border-radius: 999px;
+      transition: width 0.12s linear;
+    }
+
+    #action-hint {
+      font-size: 12px;
+      color: var(--muted);
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+    }
+
+    #action-dock {
+      pointer-events: auto;
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      background: var(--coral-panel);
+      border: 2px solid var(--coral-border);
+      border-radius: 22px;
+      padding: 8px 10px;
+      box-shadow: 0 8px 26px rgba(10, 4, 18, 0.55);
+      backdrop-filter: blur(8px);
+    }
+
+    .dock-btn {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 2px solid rgba(255, 224, 210, 0.24);
+      border-radius: 15px;
+      padding: 6px 12px;
+      min-height: 50px;
+      color: var(--cream);
+      cursor: pointer;
+      font-family: 'Varela Round', sans-serif;
+      transition: transform 0.1s ease, border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .dock-btn:hover {
+      background: rgba(255, 255, 255, 0.16);
+      border-color: rgba(255, 224, 210, 0.65);
+    }
+
+    .dock-btn:active {
+      transform: scale(0.95);
+    }
+
+    .dock-btn.selected {
+      background: rgba(77, 228, 208, 0.24);
+      border-color: var(--aqua);
+      box-shadow: 0 0 14px rgba(77, 228, 208, 0.35);
+    }
+
+    .dock-btn.surge-ready {
+      background: linear-gradient(135deg, rgba(22, 122, 115, 0.85), rgba(77, 228, 208, 0.45));
+      border-color: #7ef9e8;
+      box-shadow: 0 0 16px rgba(77, 228, 208, 0.45);
+    }
+
+    .dock-btn.disabled {
+      opacity: 0.48;
+      filter: grayscale(0.35);
+    }
+
+    .dock-icon {
+      width: 34px;
+      height: 34px;
+      object-fit: contain;
+      flex-shrink: 0;
+      filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.4));
+    }
+
+    .dock-meta {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      text-align: left;
+      gap: 1px;
+    }
+
+    .dock-title {
+      font-family: 'Lilita One', sans-serif;
+      font-size: 15px;
+      line-height: 1.1;
+      color: #fff;
+    }
+
+    .dock-cost {
+      font-size: 12px;
+      color: var(--gold);
+      line-height: 1.1;
+    }
+
+    .hotkey-badge {
+      position: absolute;
+      top: -6px;
+      right: -4px;
+      background: #2f1b3d;
+      border: 1.5px solid rgba(255, 214, 180, 0.55);
+      border-radius: 6px;
+      font-size: 10px;
+      padding: 1px 5px;
+      color: var(--cream);
+    }
+
+    @media (pointer: coarse) {
+      .hotkey-badge { display: none; }
+    }
+
+    /* ===== BUILD / UPGRADE MODAL POPOVER ===== */
+    #pad-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(16, 8, 26, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: auto;
+      z-index: 20;
+      padding: 16px;
+    }
+
+    .pad-card {
+      background: linear-gradient(180deg, #331e42 0%, #241531 100%);
+      border: 3px solid var(--coral-border);
+      border-radius: 24px;
+      padding: 18px 20px;
+      max-width: 520px;
+      width: 100%;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65);
+    }
+
+    .pad-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .pad-title {
+      font-family: 'Lilita One', sans-serif;
+      font-size: 24px;
+      color: var(--gold);
+      margin: 0;
+    }
+
+    .pad-options {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .hub-choice {
+      background: rgba(255, 255, 255, 0.07);
+      border: 2px solid rgba(255, 200, 180, 0.3);
+      border-radius: 18px;
+      padding: 12px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 6px;
+      cursor: pointer;
+      color: var(--cream);
+      font-family: 'Varela Round', sans-serif;
+      transition: transform 0.12s, border-color 0.15s, background-color 0.15s;
+    }
+
+    .hub-choice:hover {
+      background: rgba(77, 228, 208, 0.16);
+      border-color: var(--aqua);
+      transform: translateY(-2px);
+    }
+
+    .hub-choice.disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .hub-choice img {
+      width: 56px;
+      height: 56px;
+      object-fit: contain;
+    }
+
+    .hub-choice-name {
+      font-family: 'Lilita One', sans-serif;
+      font-size: 16px;
+      color: #fff;
+    }
+
+    .hub-choice-desc {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.25;
+    }
+
+    .hub-choice-cost {
+      font-family: 'Lilita One', sans-serif;
+      font-size: 15px;
+      color: var(--gold);
+    }
+
+    /* ===== TITLE OVERLAY ===== */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, rgba(24, 14, 34, 0.36) 0%, rgba(16, 8, 26, 0.72) 100%);
+      pointer-events: auto;
+      z-index: 30;
+      padding: 18px;
+    }
+
+    .title-panel {
+      background: linear-gradient(180deg, rgba(44, 24, 58, 0.93) 0%, rgba(26, 16, 40, 0.95) 100%);
+      border: 3px solid rgba(255, 198, 174, 0.65);
+      border-radius: 28px;
+      padding: 24px 28px;
+      max-width: 560px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.65);
+    }
+
+    .title-badge {
+      display: inline-block;
+      background: rgba(77, 228, 208, 0.18);
+      border: 1.5px solid var(--aqua);
+      color: var(--aqua);
+      border-radius: 999px;
+      padding: 4px 14px;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .game-title {
+      font-family: 'Lilita One', sans-serif;
+      font-size: clamp(34px, 6vw, 52px);
+      line-height: 1.02;
+      margin: 0 0 8px 0;
+      color: var(--cream);
+      text-shadow: 0 4px 0 #7b2cbf, 0 8px 18px rgba(0, 0, 0, 0.5);
+      letter-spacing: 0.02em;
+    }
+
+    .title-sub {
+      font-size: 15px;
+      color: var(--muted);
+      margin: 0 0 16px 0;
+      line-height: 1.4;
+    }
+
+    .title-cast {
+      display: flex;
+      justify-content: center;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .title-cast-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      color: var(--cream);
+    }
+
+    .title-cast-item img {
+      width: 48px;
+      height: 48px;
+      object-fit: contain;
+      filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.45));
+    }
+
+    .primary-cta {
+      background: linear-gradient(180deg, #5ff5e1 0%, #1eb8a8 100%);
+      color: #16242c;
+      border: 3px solid #d4fff8;
+      border-radius: 18px;
+      padding: 14px 36px;
+      font-family: 'Lilita One', sans-serif;
+      font-size: 24px;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      min-height: 54px;
+      box-shadow: 0 6px 0 #106962, 0 12px 24px rgba(0, 0, 0, 0.45);
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+
+    .primary-cta:hover {
+      filter: brightness(1.06);
+    }
+
+    .primary-cta:active {
+      transform: translateY(3px);
+      box-shadow: 0 3px 0 #106962, 0 6px 14px rgba(0, 0, 0, 0.45);
+    }
+
+    .best-line {
+      margin-top: 12px;
+      font-size: 13px;
+      color: var(--gold);
+    }
+
+    /* ===== GAME OVER / VICTORY MODAL ===== */
+    #summary-overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(14, 7, 22, 0.72);
+      pointer-events: auto;
+      z-index: 35;
+      padding: 18px;
+    }
+
+    .summary-stats {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin: 14px 0 18px;
+    }
+
+    .stat-box {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1.5px solid rgba(255, 200, 180, 0.28);
+      border-radius: 14px;
+      padding: 10px 12px;
+    }
+
+    .stat-box .hud-label { font-size: 11px; }
+    .stat-box .hud-val { font-size: 22px; color: var(--gold); }
+
+    /* Compact phone landscape adjustments */
+    @media (max-height: 460px), (max-width: 780px) {
+      #hud-top { gap: 6px; padding-left: 40px; }
+      .hud-pill { padding: 4px 9px; min-height: 34px; border-radius: 12px; }
+      .hud-val { font-size: 15px; }
+      .mini-bar-track { width: 58px; }
+      #action-dock { padding: 5px 7px; gap: 6px; border-radius: 16px; }
+      .dock-btn { padding: 4px 8px; min-height: 44px; gap: 6px; }
+      .dock-icon { width: 26px; height: 26px; }
+      .dock-title { font-size: 13px; }
+      .dock-cost { font-size: 11px; }
+      .title-panel { padding: 16px 20px; }
+      .title-cast img { width: 38px; height: 38px; }
+      .pad-options { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-layer">
+    <!-- Top HUD + Event Banner Stack -->
+    <div style="display:flex;flex-direction:column;gap:6px;">
+      <div id="hud-top" class="hidden">
+        <div class="hud-stats-group">
+          <div class="hud-pill">
+            <div class="hud-stack">
+              <span class="hud-label">Cycle</span>
+              <span id="hud-day" class="hud-val">Day 1 / 7</span>
+            </div>
+            <div class="mini-bar-track"><div id="bar-day" class="mini-bar-fill fill-berry" style="width:0%"></div></div>
+          </div>
+
+          <div class="hud-pill">
+            <div class="hud-stack">
+              <span class="hud-label">SCFA / Mood</span>
+              <span id="hud-scfa" class="hud-val">40</span>
+            </div>
+          </div>
+
+          <div class="hud-pill">
+            <div class="hud-stack">
+              <span class="hud-label">Mucus Barrier</span>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <div class="mini-bar-track"><div id="bar-mucus" class="mini-bar-fill fill-aqua" style="width:85%"></div></div>
+                <span id="hud-mucus" class="hud-val" style="font-size:15px;">85%</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="hud-pill">
+            <div class="hud-stack">
+              <span class="hud-label">Fiber</span>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <div class="mini-bar-track"><div id="bar-fiber" class="mini-bar-fill fill-green" style="width:60%"></div></div>
+                <span id="hud-fiber" class="hud-val" style="font-size:15px;">60%</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="hud-pill">
+            <div class="hud-stack">
+              <span class="hud-label">Sugar</span>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <div class="mini-bar-track"><div id="bar-sugar" class="mini-bar-fill fill-rose" style="width:10%"></div></div>
+                <span id="hud-sugar" class="hud-val" style="font-size:15px;">10%</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="hud-pill" title="Thriving Microbe Species Diversity">
+            <div class="hud-stack">
+              <span class="hud-label">Diversity</span>
+              <div class="diversity-dots">
+                <span id="dot-bifido" class="div-dot active-bifido"></span>
+                <span id="dot-lacto" class="div-dot active-lacto"></span>
+                <span id="dot-akker" class="div-dot"></span>
+                <span id="hud-pop" class="hud-val" style="font-size:14px;margin-left:4px;">10</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-controls">
+          <button id="btn-speed" class="icon-btn" title="Toggle Game Speed">1x</button>
+          <button id="btn-pause" class="icon-btn" title="Pause / Resume">II</button>
+          <button id="btn-mute" class="icon-btn" title="Toggle Audio">SFX</button>
+        </div>
+      </div>
+
+      <!-- Event Alert Banner -->
+      <div id="event-banner-wrap">
+        <div id="event-banner" class="hidden">
+          <span id="event-title">SUGAR CRASH!</span>
+          <span id="event-sub" class="event-sub">Drop Root Prebiotics &amp; clear sugar!</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Action Dock -->
+    <div id="hud-bottom" class="hidden">
+      <div id="energy-row">
+        <span class="hud-label">Dietary Energy</span>
+        <div id="energy-track"><div id="energy-fill"></div></div>
+        <span id="hud-energy" class="hud-val" style="font-size:15px;">60</span>
+        <span id="action-hint">Click lagoon to drop fiber · Click pads to build</span>
+      </div>
+
+      <div id="action-dock">
+        <button id="btn-greens" class="dock-btn selected" data-tool="greens">
+          <img class="dock-icon" src="assets/sprites/icon_greens.png" alt="Leafy Greens">
+          <div class="dock-meta">
+            <span class="dock-title">Leafy Greens</span>
+            <span class="dock-cost">12 Energy</span>
+          </div>
+          <span class="hotkey-badge">1</span>
+        </button>
+
+        <button id="btn-roots" class="dock-btn" data-tool="roots">
+          <img class="dock-icon" src="assets/sprites/icon_roots.png" alt="Root Prebiotics">
+          <div class="dock-meta">
+            <span class="dock-title">Root Prebiotics</span>
+            <span class="dock-cost">14 Energy</span>
+          </div>
+          <span class="hotkey-badge">2</span>
+        </button>
+
+        <button id="btn-berries" class="dock-btn" data-tool="berries">
+          <img class="dock-icon" src="assets/sprites/icon_berries.png" alt="Berry Polyphenols">
+          <div class="dock-meta">
+            <span class="dock-title">Berry Polyphenols</span>
+            <span class="dock-cost">16 Energy</span>
+          </div>
+          <span class="hotkey-badge">3</span>
+        </button>
+
+        <button id="btn-surge" class="dock-btn">
+          <img class="dock-icon" src="assets/sprites/immune_cell.png" alt="Mucus Surge">
+          <div class="dock-meta">
+            <span class="dock-title">Mucus Surge</span>
+            <span class="dock-cost">30 SCFA</span>
+          </div>
+          <span class="hotkey-badge">4</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Build / Upgrade Pad Modal -->
+  <div id="pad-modal" class="hidden">
+    <div class="pad-card">
+      <div class="pad-header">
+        <h2 id="pad-modal-title" class="pad-title">Build Colony Hub</h2>
+        <button id="btn-close-pad" class="icon-btn" style="min-width:38px;min-height:38px;">X</button>
+      </div>
+      <div id="pad-options" class="pad-options"></div>
+    </div>
+  </div>
+
+  <!-- Title Screen Overlay -->
+  <div id="title-overlay">
+    <div class="title-panel">
+      <div class="title-badge">Intestinal Reef Settlement Sim</div>
+      <h1 class="game-title">MICROBE METROPOLIS</h1>
+      <p class="title-sub">
+        Feed diverse plant fibers to friendly gut colonies, ferment calming SCFAs,
+        and flood the outer mucus trench against pathogens &amp; sugar crashes!
+      </p>
+      <div class="title-cast">
+        <div class="title-cast-item">
+          <img src="assets/sprites/microbe_bifido.png" alt="Bifido">
+          <span>Bifido · Mucus</span>
+        </div>
+        <div class="title-cast-item">
+          <img src="assets/sprites/microbe_lacto.png" alt="Lacto">
+          <span>Lacto · SCFA</span>
+        </div>
+        <div class="title-cast-item">
+          <img src="assets/sprites/microbe_akker.png" alt="Akkermansia">
+          <span>Akker · Immune</span>
+        </div>
+        <div class="title-cast-item">
+          <img src="assets/sprites/pathogen.png" alt="Pathogen">
+          <span>Pathogen</span>
+        </div>
+      </div>
+      <button id="btn-start" class="primary-cta">START COLONY</button>
+      <div id="title-best" class="best-line">Best Record: Day 1 · 0 SCFA</div>
+    </div>
+  </div>
+
+  <!-- Summary Modal (Victory / Game Over) -->
+  <div id="summary-overlay" class="hidden">
+    <div class="title-panel">
+      <div id="summary-badge" class="title-badge">Cycle Complete</div>
+      <h2 id="summary-title" class="game-title" style="font-size:38px;">METROPOLIS HARMONY!</h2>
+      <p id="summary-desc" class="title-sub"></p>
+      <div class="summary-stats">
+        <div class="stat-box">
+          <div class="hud-label">Days Survived</div>
+          <div id="sum-days" class="hud-val">7 / 7</div>
+        </div>
+        <div class="stat-box">
+          <div class="hud-label">Total SCFA / Mood</div>
+          <div id="sum-scfa" class="hud-val">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="hud-label">Colony Diversity</div>
+          <div id="sum-div" class="hud-val">3 / 3</div>
+        </div>
+        <div class="stat-box">
+          <div class="hud-label">Pathogens Cleared</div>
+          <div id="sum-cleared" class="hud-val">0</div>
+        </div>
+      </div>
+      <button id="btn-restart" class="primary-cta">PLAY AGAIN</button>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

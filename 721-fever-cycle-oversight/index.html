@@ -1,0 +1,947 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Fever Cycle Oversight</title>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #071518;
+      --panel-bg: #0c1f24;
+      --panel-card: #112930;
+      --panel-border: #1e424c;
+      --text-main: #eaf6f6;
+      --text-muted: #8fb4bc;
+      --accent-teal: #2dd4bf;
+      --accent-cyan: #38bdf8;
+      --accent-coral: #fb5656;
+      --accent-amber: #f59e0b;
+      --accent-lime: #84cc16;
+      --accent-gold: #fbbf24;
+      --font-ui: 'Chakra Petch', system-ui, sans-serif;
+      --font-mono: 'Space Mono', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+    }
+
+    #app {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    }
+
+    /* TOP BAR */
+    #top-bar {
+      height: 50px;
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 0 14px;
+      background: linear-gradient(180deg, #0d242a 0%, #091a1f 100%);
+      border-bottom: 1px solid var(--panel-border);
+      z-index: 10;
+    }
+
+    .brand-block {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent-teal);
+      box-shadow: 0 0 8px var(--accent-teal);
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-main);
+      white-space: nowrap;
+    }
+
+    .hud-metrics {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1;
+      justify-content: center;
+      min-width: 0;
+    }
+
+    .metric-pill {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      background: rgba(17, 41, 48, 0.92);
+      border: 1px solid var(--panel-border);
+      border-radius: 7px;
+      padding: 4px 10px;
+      min-height: 34px;
+    }
+
+    .metric-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .metric-val {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-main);
+      white-space: nowrap;
+    }
+
+    .metric-val.danger { color: var(--accent-coral); }
+    .metric-val.warn { color: var(--accent-amber); }
+    .metric-val.good { color: var(--accent-teal); }
+
+    .mini-bar {
+      width: 48px;
+      height: 6px;
+      background: #081417;
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .mini-bar-fill {
+      height: 100%;
+      width: 0%;
+      transition: width 0.15s linear;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      background: var(--panel-card);
+      border: 1px solid var(--panel-border);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      padding: 6px 10px;
+      min-height: 34px;
+      min-width: 38px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.12s, border-color 0.12s, transform 0.08s;
+    }
+
+    .icon-btn:hover { background: #183a44; border-color: var(--accent-teal); }
+    .icon-btn:active { transform: scale(0.96); }
+    .icon-btn.active { border-color: var(--accent-amber); color: var(--accent-amber); }
+
+    /* MAIN SPLIT WORKSPACE */
+    #workspace {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: row;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* MAP PANE */
+    #map-pane {
+      flex: 1 1 auto;
+      min-width: 0;
+      position: relative;
+      background: #07161a;
+      overflow: hidden;
+    }
+
+    #map-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: pointer;
+    }
+
+    /* MAP TOAST FEEDBACK */
+    #map-toast {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(8, 24, 29, 0.94);
+      border: 1px solid var(--accent-teal);
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      padding: 7px 14px;
+      border-radius: 20px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
+      max-width: 90%;
+      text-align: center;
+      z-index: 6;
+    }
+
+    #map-toast.visible { opacity: 1; }
+    #map-toast.alert { border-color: var(--accent-coral); color: #ffd4d4; }
+    #map-toast.warn { border-color: var(--accent-amber); color: #ffebc2; }
+
+    /* OVERSIGHT DASHBOARD (RIGHT) */
+    #dashboard {
+      width: 368px;
+      flex: 0 0 368px;
+      display: flex;
+      flex-direction: column;
+      background: var(--panel-bg);
+      border-left: 1px solid var(--panel-border);
+      min-height: 0;
+      z-index: 5;
+    }
+
+    .dash-section {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--panel-border);
+    }
+
+    .dash-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .dash-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent-teal);
+    }
+
+    .dash-sub {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    /* SUPPLY STOCK ROW */
+    .supply-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+    }
+
+    .supply-card {
+      background: var(--panel-card);
+      border: 1px solid var(--panel-border);
+      border-radius: 7px;
+      padding: 7px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      cursor: pointer;
+      transition: border-color 0.12s, background 0.12s, transform 0.08s;
+      text-align: left;
+      color: var(--text-main);
+      font-family: var(--font-ui);
+    }
+
+    .supply-card:hover:not(:disabled) {
+      border-color: var(--accent-teal);
+      background: #163640;
+    }
+
+    .supply-card:active:not(:disabled) { transform: scale(0.97); }
+    .supply-card:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .supply-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .supply-tag {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .supply-count {
+      font-family: var(--font-mono);
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .supply-hint {
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.2;
+    }
+
+    .supply-antimalarial .supply-tag { color: #38bdf8; }
+    .supply-bednet .supply-tag { color: #2dd4bf; }
+    .supply-vector .supply-tag { color: #a3e635; }
+
+    .shipment-bar-wrap {
+      margin-top: 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .shipment-bar {
+      flex: 1;
+      height: 6px;
+      background: #081417;
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .shipment-bar-fill {
+      height: 100%;
+      background: var(--accent-teal);
+      transition: width 0.12s linear;
+    }
+
+    .shipment-bar-fill.paused { background: var(--accent-amber); }
+
+    /* SELECTED NODE BAR */
+    .selected-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(8, 22, 26, 0.72);
+      border: 1px solid var(--panel-border);
+      border-radius: 6px;
+      padding: 6px 9px;
+      margin-top: 8px;
+    }
+
+    .selected-info {
+      font-size: 12px;
+      line-height: 1.25;
+      min-width: 0;
+    }
+
+    .selected-name {
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .selected-meta {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .clear-jam-btn {
+      background: rgba(245, 158, 11, 0.18);
+      border: 1px solid var(--accent-amber);
+      color: #fde68a;
+      font-family: var(--font-ui);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 9px;
+      border-radius: 5px;
+      cursor: pointer;
+      white-space: nowrap;
+      display: none;
+    }
+
+    .clear-jam-btn.visible { display: inline-block; }
+    .clear-jam-btn:hover { background: rgba(245, 158, 11, 0.34); }
+
+    /* AI OVERSIGHT QUEUE */
+    #queue-section {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      padding: 10px 12px;
+      overflow: hidden;
+    }
+
+    #queue-list {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-right: 2px;
+    }
+
+    #queue-list::-webkit-scrollbar { width: 5px; }
+    #queue-list::-webkit-scrollbar-thumb { background: #234d59; border-radius: 3px; }
+
+    .queue-empty {
+      border: 1px dashed var(--panel-border);
+      border-radius: 8px;
+      padding: 18px 12px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .proposal-card {
+      background: var(--panel-card);
+      border: 1px solid var(--panel-border);
+      border-left: 4px solid var(--accent-cyan);
+      border-radius: 8px;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .proposal-card.denial {
+      border-left-color: var(--accent-coral);
+      background: linear-gradient(135deg, #27151b 0%, #152228 100%);
+    }
+
+    .proposal-card.suspect {
+      border-left-color: var(--accent-amber);
+      background: linear-gradient(135deg, #252014 0%, #12262c 100%);
+    }
+
+    .prop-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .prop-badge {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(56, 189, 248, 0.16);
+      color: var(--accent-cyan);
+    }
+
+    .proposal-card.denial .prop-badge {
+      background: rgba(251, 86, 86, 0.22);
+      color: #ff9c9c;
+    }
+
+    .proposal-card.suspect .prop-badge {
+      background: rgba(245, 158, 11, 0.22);
+      color: #fcd34d;
+    }
+
+    .prop-timer {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .prop-text {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.3;
+    }
+
+    .prop-meta {
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.3;
+    }
+
+    .prop-meta strong { color: #fde68a; font-weight: 700; }
+
+    .prop-timer-bar {
+      height: 4px;
+      background: #081417;
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .prop-timer-fill {
+      height: 100%;
+      background: var(--accent-cyan);
+    }
+
+    .proposal-card.denial .prop-timer-fill { background: var(--accent-coral); }
+    .proposal-card.suspect .prop-timer-fill { background: var(--accent-amber); }
+
+    .prop-actions {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    .prop-btn {
+      font-family: var(--font-ui);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 8px 6px;
+      min-height: 36px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: filter 0.12s, transform 0.08s;
+      color: #fff;
+    }
+
+    .prop-btn:hover { filter: brightness(1.14); }
+    .prop-btn:active { transform: scale(0.96); }
+
+    .btn-approve {
+      background: #14534d;
+      border-color: #2dd4bf;
+    }
+
+    .btn-audit {
+      background: #5c4010;
+      border-color: #f59e0b;
+    }
+
+    .btn-override {
+      background: #5c1f2e;
+      border-color: #fb5656;
+    }
+
+    .proposal-card.denial .btn-approve {
+      background: #33252a;
+      border-color: #6b4752;
+      color: #d6b6be;
+    }
+
+    .proposal-card.denial .btn-override {
+      background: #0f5132;
+      border-color: #34d399;
+      color: #ecfdf5;
+    }
+
+    /* OVERLAYS (TITLE & GAME OVER / VICTORY) */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 16, 20, 0.78);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 30;
+    }
+
+    .overlay.hidden { display: none; }
+
+    .modal-card {
+      width: min(560px, 96vw);
+      max-height: 92dvh;
+      overflow-y: auto;
+      background: linear-gradient(160deg, #0f2830 0%, #09181d 100%);
+      border: 1px solid #2b5d6b;
+      border-radius: 14px;
+      padding: 22px 24px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+    }
+
+    .modal-kicker {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--accent-teal);
+      margin-bottom: 6px;
+    }
+
+    .modal-title {
+      font-size: 32px;
+      font-weight: 700;
+      line-height: 1.1;
+      letter-spacing: 0.03em;
+      margin-bottom: 10px;
+      color: #f3fbfb;
+    }
+
+    .modal-desc {
+      font-size: 14px;
+      line-height: 1.5;
+      color: #b7d3d9;
+      margin-bottom: 16px;
+    }
+
+    .guide-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 9px;
+      margin-bottom: 18px;
+    }
+
+    .guide-item {
+      background: rgba(7, 21, 25, 0.72);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 9px 11px;
+    }
+
+    .guide-item h4 {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--accent-teal);
+      margin-bottom: 3px;
+    }
+
+    .guide-item.coral h4 { color: var(--accent-coral); }
+    .guide-item.amber h4 { color: var(--accent-amber); }
+    .guide-item.cyan h4 { color: var(--accent-cyan); }
+
+    .guide-item p {
+      font-size: 12px;
+      line-height: 1.35;
+      color: #c7dfe4;
+    }
+
+    .primary-cta {
+      width: 100%;
+      background: linear-gradient(90deg, #14b8a6 0%, #0ea5e9 100%);
+      border: none;
+      color: #04181c;
+      font-family: var(--font-ui);
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 13px 20px;
+      min-height: 48px;
+      border-radius: 9px;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(20, 184, 166, 0.35);
+      transition: transform 0.1s, filter 0.15s;
+    }
+
+    .primary-cta:hover { filter: brightness(1.08); }
+    .primary-cta:active { transform: scale(0.98); }
+
+    /* MEDALS */
+    .medal-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 14px 0 16px;
+    }
+
+    .medal-card {
+      background: rgba(7, 21, 25, 0.8);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 11px 8px;
+      text-align: center;
+    }
+
+    .medal-tier {
+      font-family: var(--font-mono);
+      font-size: 15px;
+      font-weight: 700;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .tier-gold { color: #fbbf24; }
+    .tier-silver { color: #cbd5e1; }
+    .tier-bronze { color: #d97706; }
+    .tier-none { color: #64748b; }
+
+    .medal-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 2px;
+    }
+
+    .medal-detail {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .summary-stats {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      background: rgba(7, 21, 25, 0.65);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 16px;
+      font-size: 13px;
+    }
+
+    .summary-stats span strong {
+      font-family: var(--font-mono);
+      color: var(--accent-teal);
+    }
+
+    .record-line {
+      margin-top: 10px;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* RESPONSIVE ADJUSTMENTS */
+    @media (max-width: 960px) {
+      #dashboard { width: 318px; flex-basis: 318px; }
+      .brand-title { font-size: 14px; }
+      .metric-pill { padding: 3px 7px; gap: 5px; }
+      .mini-bar { display: none; }
+    }
+
+    body.screen-title #top-bar,
+    body.screen-title #dashboard {
+      display: none;
+    }
+
+    @media (max-height: 450px) {
+      #top-bar { height: 42px; padding: 0 10px; }
+      .brand-title { display: none; }
+      #dashboard { width: 310px; flex-basis: 310px; }
+      .dash-section { padding: 6px 8px; }
+      .supply-card { padding: 5px 6px; }
+      .supply-hint { display: none; }
+      .selected-bar { margin-top: 5px; padding: 4px 7px; }
+      #queue-section { padding: 6px 8px; }
+      .proposal-card { padding: 7px 8px; gap: 4px; }
+      .prop-btn { min-height: 44px; font-size: 12px; }
+      .overlay { padding: 8px; }
+      .modal-card { width: min(680px, 96vw); padding: 12px 16px; }
+      .modal-kicker { margin-bottom: 2px; font-size: 10px; }
+      .modal-title { font-size: 22px; margin-bottom: 5px; }
+      .modal-desc { font-size: 12px; line-height: 1.35; margin-bottom: 8px; }
+      .guide-grid { gap: 6px; margin-bottom: 10px; }
+      .guide-item { padding: 6px 8px; }
+      .guide-item h4 { font-size: 11px; margin-bottom: 2px; }
+      .guide-item p { font-size: 11px; line-height: 1.25; }
+      .primary-cta { padding: 9px 16px; min-height: 44px; font-size: 15px; }
+      .record-line { margin-top: 6px; font-size: 11px; }
+    }
+
+    @media (max-width: 680px) and (orientation: portrait) {
+      #workspace { flex-direction: column; }
+      #map-pane { flex: 1 1 52%; }
+      #dashboard {
+        width: 100%;
+        flex: 1 1 48%;
+        border-left: none;
+        border-top: 1px solid var(--panel-border);
+      }
+      .brand-title { display: none; }
+      .prop-btn { min-height: 44px; }
+      .guide-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <header id="top-bar">
+      <div class="brand-block">
+        <span class="brand-dot"></span>
+        <span class="brand-title">Fever Cycle Oversight</span>
+      </div>
+      <div class="hud-metrics">
+        <div class="metric-pill" title="Reduce global parasite transmission to 0% to win">
+          <span class="metric-label">Transmission</span>
+          <span id="hud-transmission" class="metric-val danger">54%</span>
+          <div class="mini-bar"><div id="bar-transmission" class="mini-bar-fill" style="background:#fb5656"></div></div>
+        </div>
+        <div class="metric-pill" title="Equitable protection of vulnerable communities">
+          <span class="metric-label">Equity</span>
+          <span id="hud-equity" class="metric-val good">100%</span>
+        </div>
+        <div class="metric-pill" title="Automated care denials allowed (keep at 0 for Gold)">
+          <span class="metric-label">Denials</span>
+          <span id="hud-denials" class="metric-val good">0</span>
+        </div>
+        <div class="metric-pill" title="Crisis response window remaining">
+          <span class="metric-label">Time</span>
+          <span id="hud-timer" class="metric-val">3:30</span>
+        </div>
+        <div class="metric-pill" title="Outbreak collapse risk (reaches 100% = crisis failure)">
+          <span class="metric-label">Risk</span>
+          <span id="hud-risk" class="metric-val">18%</span>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle Mute">SFX ON</button>
+        <button id="btn-pause" class="icon-btn" type="button" aria-label="Pause Game">PAUSE</button>
+        <button id="btn-restart" class="icon-btn" type="button" aria-label="Restart Game">RESTART</button>
+      </div>
+    </header>
+
+    <main id="workspace">
+      <section id="map-pane">
+        <canvas id="map-canvas"></canvas>
+        <div id="map-toast" aria-live="polite"></div>
+      </section>
+
+      <aside id="dashboard">
+        <div class="dash-section">
+          <div class="dash-header">
+            <span class="dash-title">Manual Dispatch Stock</span>
+            <span id="hud-score" class="dash-sub">SCORE 0</span>
+          </div>
+          <div class="supply-grid">
+            <button id="deploy-antimalarials" class="supply-card supply-antimalarial" type="button">
+              <div class="supply-top">
+                <span class="supply-tag">Meds</span>
+                <span id="stock-antimalarials" class="supply-count">3</span>
+              </div>
+              <div class="supply-hint">Cuts RBC fever &amp; cases</div>
+            </button>
+            <button id="deploy-bednets" class="supply-card supply-bednet" type="button">
+              <div class="supply-top">
+                <span class="supply-tag">Bed Nets</span>
+                <span id="stock-bednets" class="supply-count">3</span>
+              </div>
+              <div class="supply-hint">Blocks mosquito bites</div>
+            </button>
+            <button id="deploy-vector" class="supply-card supply-vector" type="button">
+              <div class="supply-top">
+                <span class="supply-tag">Spray</span>
+                <span id="stock-vector" class="supply-count">2</span>
+              </div>
+              <div class="supply-hint">Halts vector breeding</div>
+            </button>
+          </div>
+          <div class="shipment-bar-wrap">
+            <span id="shipment-label">Next Shipment</span>
+            <div class="shipment-bar"><div id="shipment-fill" class="shipment-bar-fill" style="width:0%"></div></div>
+            <span id="shipment-eta" class="dash-sub">14s</span>
+          </div>
+          <div class="selected-bar">
+            <div class="selected-info">
+              <div id="selected-node-name" class="selected-name">Riverbed Village</div>
+              <div id="selected-node-meta" class="selected-meta">Tap map node, then deploy stock above</div>
+            </div>
+            <button id="btn-clear-jam" class="clear-jam-btn" type="button">CLEAR LOGJAM</button>
+          </div>
+        </div>
+
+        <div id="queue-section">
+          <div class="dash-header">
+            <span class="dash-title">AI Oversight Queue</span>
+            <span id="queue-count" class="dash-sub">0 PENDING</span>
+          </div>
+          <div id="queue-list"></div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- TITLE OVERLAY -->
+  <div id="title-overlay" class="overlay">
+    <div class="modal-card">
+      <div class="modal-kicker">Tropical Epidemiology Command</div>
+      <h1 class="modal-title">Fever Cycle Oversight</h1>
+      <p class="modal-desc">
+        Disrupt the synchronized <strong>Plasmodium</strong> life cycle across 5 tropical zones while auditing and overriding an automated public-health AI to protect vulnerable communities.
+      </p>
+      <div class="guide-grid">
+        <div class="guide-item coral">
+          <h4>Dual Cycle Rings</h4>
+          <p>Inner ring tracks Human Liver → RBC Fever Spikes. Outer ring tracks Anopheles Mosquito breeding &amp; biting.</p>
+        </div>
+        <div class="guide-item cyan">
+          <h4>Approve / Audit / Override</h4>
+          <p><strong>Audit</strong> suspect lots to purge counterfeit meds. <strong>Override</strong> AI care denials to protect vulnerable clinics.</p>
+        </div>
+        <div class="guide-item amber">
+          <h4>Clear Supply Logjams</h4>
+          <p>Tap amber route barricades on the map to reopen blocked transport corridors and keep shipments flowing.</p>
+        </div>
+        <div class="guide-item">
+          <h4>Win &amp; Rank Medals</h4>
+          <p>Bring Global Transmission to <strong>0%</strong> before time runs out. Earn Gold medals for Speed, Equity, and 0 Denials.</p>
+        </div>
+      </div>
+      <button id="btn-start" class="primary-cta" type="button">Begin Oversight</button>
+      <div id="title-records" class="record-line"></div>
+    </div>
+  </div>
+
+  <!-- END-OF-RUN OVERLAY -->
+  <div id="end-overlay" class="overlay hidden">
+    <div class="modal-card">
+      <div id="end-kicker" class="modal-kicker">Operation Complete</div>
+      <h2 id="end-title" class="modal-title">Transmission Broken</h2>
+      <p id="end-desc" class="modal-desc"></p>
+      <div id="medal-grid" class="medal-grid"></div>
+      <div id="summary-stats" class="summary-stats"></div>
+      <button id="btn-play-again" class="primary-cta" type="button">Deploy New Run</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

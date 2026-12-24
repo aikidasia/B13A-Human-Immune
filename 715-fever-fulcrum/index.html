@@ -1,0 +1,787 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Fever Fulcrum</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #16060b;
+      --plate-bg: rgba(24, 8, 14, 0.84);
+      --plate-border: rgba(255, 168, 76, 0.36);
+      --amber: #ffb347;
+      --gold: #ffd97d;
+      --coral: #ff6b4a;
+      --crimson: #ff2e55;
+      --teal: #4ce8d8;
+      --lime: #a6ff4d;
+      --text-main: #fff5ea;
+      --text-dim: #d6b6a5;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Full-viewport diegetic UI overlay */
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    }
+
+    .hud-hidden {
+      opacity: 0 !important;
+      pointer-events: none !important;
+      visibility: hidden !important;
+    }
+
+    /* Top HUD Bar */
+    #hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      padding-left: 44px; /* clear host top-left menu on mobile/embed */
+      transition: opacity 0.25s ease;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .stat-plate {
+      background: var(--plate-bg);
+      border: 1px solid var(--plate-border);
+      border-radius: 10px;
+      padding: 6px 12px;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 220, 170, 0.12);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 126px;
+    }
+
+    .stat-plate.compact {
+      min-width: 92px;
+      align-items: center;
+    }
+
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+    }
+
+    .stat-value {
+      font-family: 'Space Mono', monospace;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-main);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 7px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 99px;
+      transition: width 0.08s linear, background-color 0.2s ease;
+    }
+
+    #bar-hydration {
+      background: linear-gradient(90deg, #32c5d2, #5cf2e2);
+      box-shadow: 0 0 8px rgba(76, 232, 216, 0.55);
+    }
+
+    #bar-energy {
+      background: linear-gradient(90deg, #ff8c37, #ffd966);
+      box-shadow: 0 0 8px rgba(255, 195, 77, 0.55);
+    }
+
+    .hud-icon-btn {
+      pointer-events: auto;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 6px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--plate-border);
+      background: var(--plate-bg);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+      transition: transform 0.1s ease, border-color 0.2s ease, background 0.2s ease;
+    }
+
+    .hud-icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Center-top dynamic alert banner */
+    #alert-banner {
+      position: fixed;
+      top: max(76px, calc(env(safe-area-inset-top) + 64px));
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 7px 18px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      background: rgba(30, 8, 12, 0.9);
+      border: 1.5px solid var(--amber);
+      color: var(--gold);
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.65);
+      opacity: 0;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      pointer-events: none;
+      white-space: nowrap;
+      z-index: 12;
+    }
+
+    #alert-banner.visible {
+      opacity: 1;
+    }
+
+    #alert-banner.danger {
+      border-color: var(--crimson);
+      color: #ff9eb0;
+      background: rgba(65, 8, 22, 0.92);
+      box-shadow: 0 0 24px rgba(255, 46, 85, 0.55);
+    }
+
+    #alert-banner.cool {
+      border-color: var(--teal);
+      color: #a4fff6;
+      background: rgba(10, 38, 46, 0.92);
+      box-shadow: 0 0 24px rgba(76, 232, 216, 0.45);
+    }
+
+    /* Right-side Hypothalamic Thermostat Dial */
+    #thermostat-dock {
+      position: fixed;
+      right: max(14px, env(safe-area-inset-right));
+      top: 50%;
+      transform: translateY(-50%);
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      background: var(--plate-bg);
+      border: 1.5px solid var(--plate-border);
+      border-radius: 16px;
+      padding: 10px 10px 12px;
+      width: 98px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 220, 170, 0.14);
+      backdrop-filter: blur(8px);
+      transition: opacity 0.25s ease, border-color 0.2s ease;
+      touch-action: none;
+    }
+
+    #thermostat-dock.danger {
+      border-color: var(--crimson);
+      box-shadow: 0 0 26px rgba(255, 46, 85, 0.5);
+    }
+
+    .thermo-title {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      text-align: center;
+    }
+
+    #temp-readout {
+      font-family: 'Space Mono', monospace;
+      font-size: 20px;
+      font-weight: 700;
+      line-height: 1.1;
+      color: var(--gold);
+      text-shadow: 0 0 12px rgba(255, 179, 71, 0.5);
+    }
+
+    #zone-badge {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 2px 7px;
+      border-radius: 99px;
+      background: rgba(76, 232, 216, 0.18);
+      color: var(--teal);
+      border: 1px solid rgba(76, 232, 216, 0.4);
+    }
+
+    #thermo-rail-wrap {
+      position: relative;
+      width: 72px;
+      height: 196px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      padding-left: 10px;
+      cursor: ns-resize;
+      touch-action: none;
+    }
+
+    #thermo-rail {
+      position: relative;
+      width: 18px;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(
+        to top,
+        #2b8fa6 0%,
+        #4ce8d8 18%,
+        #ffb347 45%,
+        #ff6b35 76%,
+        #ff1f4f 90%,
+        #b8002e 100%
+      );
+      box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.65), 0 0 10px rgba(255, 120, 50, 0.25);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+
+    #thermo-actual-fill {
+      position: absolute;
+      left: 3px;
+      right: 3px;
+      bottom: 3px;
+      height: 15%;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.78);
+      box-shadow: 0 0 10px rgba(255, 255, 255, 0.85);
+      pointer-events: none;
+    }
+
+    #thermo-knob {
+      position: absolute;
+      left: 1px;
+      width: 36px;
+      height: 20px;
+      border-radius: 6px;
+      background: #fff7ec;
+      border: 2px solid #2a0a12;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.75), 0 0 12px rgba(255, 185, 90, 0.7);
+      transform: translateY(50%);
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #thermo-knob::after {
+      content: '';
+      width: 16px;
+      height: 3px;
+      border-radius: 2px;
+      background: #d94c26;
+    }
+
+    .thermo-ticks {
+      position: absolute;
+      right: 2px;
+      top: 0;
+      bottom: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      font-family: 'Space Mono', monospace;
+      font-size: 9px;
+      color: var(--text-dim);
+      pointer-events: none;
+    }
+
+    .thermo-ticks span.hot {
+      color: #ff6e85;
+    }
+
+    .thermo-ticks span.opt {
+      color: var(--gold);
+    }
+
+    .thermo-ticks span.cool {
+      color: var(--teal);
+    }
+
+    #target-readout {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    /* Bottom Action Bar */
+    #hud-bottom {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      padding-right: 112px; /* keep clear of thermostat dock */
+      transition: opacity 0.25s ease;
+    }
+
+    #control-hint {
+      background: rgba(20, 6, 11, 0.76);
+      border: 1px solid rgba(255, 168, 76, 0.25);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 13px;
+      color: var(--text-dim);
+      line-height: 1.35;
+      max-width: 460px;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+    }
+
+    #control-hint strong {
+      color: var(--gold);
+    }
+
+    #btn-fever-break {
+      pointer-events: auto;
+      min-height: 48px;
+      padding: 10px 18px;
+      border-radius: 12px;
+      border: 1.5px solid rgba(76, 232, 216, 0.65);
+      background: linear-gradient(135deg, rgba(16, 62, 74, 0.92), rgba(14, 34, 48, 0.94));
+      color: #c8fff9;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55), 0 0 16px rgba(76, 232, 216, 0.28);
+      transition: transform 0.1s ease, opacity 0.2s ease, box-shadow 0.2s ease;
+      white-space: nowrap;
+    }
+
+    #btn-fever-break:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    #btn-fever-break:not(:disabled):active {
+      transform: scale(0.96);
+    }
+
+    /* Title & End Overlays (over live animated arena) */
+    .overlay-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at center, rgba(24, 6, 12, 0.42), rgba(12, 3, 7, 0.82));
+      pointer-events: auto;
+      transition: opacity 0.3s ease;
+    }
+
+    .overlay-screen.hidden {
+      opacity: 0;
+      pointer-events: none;
+      visibility: hidden;
+    }
+
+    .overlay-card {
+      max-width: 540px;
+      width: 100%;
+      background: rgba(24, 7, 13, 0.9);
+      border: 1.5px solid rgba(255, 179, 71, 0.52);
+      border-radius: 20px;
+      padding: 26px 28px;
+      text-align: center;
+      box-shadow: 0 18px 56px rgba(0, 0, 0, 0.75), 0 0 40px rgba(255, 110, 50, 0.18);
+      backdrop-filter: blur(10px);
+    }
+
+    .game-kicker {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--teal);
+      margin-bottom: 6px;
+    }
+
+    .game-title {
+      margin: 0;
+      font-size: clamp(32px, 5vw, 48px);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      background: linear-gradient(180deg, #fff6e0 0%, #ffb347 55%, #ff5c39 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 3px 12px rgba(255, 100, 40, 0.35));
+    }
+
+    .game-sub {
+      margin: 10px auto 18px;
+      font-size: 15px;
+      line-height: 1.45;
+      color: var(--text-dim);
+      max-width: 440px;
+    }
+
+    .mech-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 20px;
+      text-align: left;
+    }
+
+    .mech-pill {
+      background: rgba(255, 179, 71, 0.08);
+      border: 1px solid rgba(255, 179, 71, 0.24);
+      border-radius: 10px;
+      padding: 9px 10px;
+    }
+
+    .mech-pill b {
+      display: block;
+      font-size: 12px;
+      color: var(--gold);
+      margin-bottom: 3px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .mech-pill span {
+      font-size: 12px;
+      color: var(--text-dim);
+      line-height: 1.3;
+      display: block;
+    }
+
+    .btn-primary {
+      min-height: 50px;
+      padding: 12px 32px;
+      border-radius: 12px;
+      border: 1.5px solid #ffd97d;
+      background: linear-gradient(135deg, #ff7c38, #e63946);
+      color: #fffaf2;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 6px 24px rgba(255, 92, 57, 0.45);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.08);
+    }
+
+    .btn-primary:active {
+      transform: scale(0.96);
+    }
+
+    .btn-secondary {
+      min-height: 46px;
+      padding: 10px 22px;
+      border-radius: 12px;
+      border: 1.5px solid rgba(76, 232, 216, 0.55);
+      background: rgba(18, 52, 62, 0.85);
+      color: #c8fff9;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    .end-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 16px 0 22px;
+    }
+
+    .end-stat {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 179, 71, 0.25);
+      border-radius: 10px;
+      padding: 10px 8px;
+    }
+
+    .end-stat .k {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-dim);
+    }
+
+    .end-stat .v {
+      font-family: 'Space Mono', monospace;
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--gold);
+      margin-top: 3px;
+    }
+
+    .btn-row {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    /* Compact phone landscape adjustments (844x390 and smaller heights) */
+    @media (max-height: 500px), (max-width: 860px) {
+      .stat-plate {
+        padding: 4px 9px;
+        min-width: 104px;
+      }
+      .stat-plate.compact {
+        min-width: 74px;
+      }
+      .stat-value {
+        font-size: 13px;
+      }
+      #thermostat-dock {
+        width: 84px;
+        padding: 7px 6px 8px;
+        gap: 4px;
+      }
+      #temp-readout {
+        font-size: 16px;
+      }
+      #thermo-rail-wrap {
+        height: 138px;
+        width: 66px;
+      }
+      #control-hint {
+        font-size: 12px;
+        padding: 6px 10px;
+        max-width: 340px;
+      }
+      .overlay-card {
+        padding: 16px 20px;
+        max-width: 480px;
+      }
+      .mech-grid {
+        margin-bottom: 12px;
+      }
+      .game-sub {
+        margin: 6px auto 12px;
+        font-size: 13px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-layer">
+    <!-- Top HUD -->
+    <div id="hud-top" class="hud-hidden">
+      <div class="hud-group">
+        <div class="stat-plate">
+          <div class="stat-row">
+            <span class="stat-label">Hydration</span>
+            <span class="stat-value" id="val-hydration">100%</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill" id="bar-hydration"></div></div>
+        </div>
+        <div class="stat-plate">
+          <div class="stat-row">
+            <span class="stat-label">Metabolic</span>
+            <span class="stat-value" id="val-energy">100%</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill" id="bar-energy"></div></div>
+        </div>
+        <div class="stat-plate compact">
+          <span class="stat-label">Wave</span>
+          <span class="stat-value" id="val-wave">1 / 5</span>
+        </div>
+        <div class="stat-plate compact">
+          <span class="stat-label">Pathogens</span>
+          <span class="stat-value" id="val-pathogens">0</span>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <button id="btn-mute" class="hud-icon-btn" type="button" aria-label="Toggle Mute">SFX ON</button>
+      </div>
+    </div>
+
+    <!-- Dynamic Status Alert Banner -->
+    <div id="alert-banner"></div>
+
+    <!-- Right Hypothalamic Thermostat Dial -->
+    <div id="thermostat-dock" class="hud-hidden" aria-label="Hypothalamic Thermostat">
+      <div class="thermo-title">Thermostat</div>
+      <div id="temp-readout">37.0°C</div>
+      <div id="zone-badge">BASELINE</div>
+      <div id="thermo-rail-wrap">
+        <div id="thermo-rail">
+          <div id="thermo-actual-fill"></div>
+        </div>
+        <div id="thermo-knob"></div>
+        <div class="thermo-ticks">
+          <span class="hot">41.5</span>
+          <span class="hot">40.5</span>
+          <span class="opt">39.0</span>
+          <span class="cool">37.0</span>
+        </div>
+      </div>
+      <div id="target-readout">SET 37.0°</div>
+    </div>
+
+    <!-- Bottom Action Bar -->
+    <div id="hud-bottom" class="hud-hidden">
+      <div id="control-hint"></div>
+      <button id="btn-fever-break" type="button">Fever Break</button>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div id="title-overlay" class="overlay-screen">
+    <div class="overlay-card">
+      <div class="game-kicker">Hypothalamic Thermal Defense</div>
+      <h1 class="game-title">Fever Fulcrum</h1>
+      <p class="game-sub">
+        Dial core body temperature between <strong>37°C</strong> and <strong>39°C</strong> to slow bacterial replication and turbocharge immune cells—without burning out or triggering hyperthermia.
+      </p>
+      <div class="mech-grid">
+        <div class="mech-pill">
+          <b>39°C Sweet Spot</b>
+          <span>Turbocharges leukocytes &amp; stalls division, at high calorie burn.</span>
+        </div>
+        <div class="mech-pill">
+          <b>Parasitic Siphon</b>
+          <span>Hold on bacteria clusters to drain their energy back to you.</span>
+        </div>
+        <div class="mech-pill">
+          <b>Sweat &amp; Break</b>
+          <span>Pop orange sweat beads to cool down, or trigger Fever Break.</span>
+        </div>
+      </div>
+      <button id="btn-start" class="btn-primary" type="button">Start Defense</button>
+    </div>
+  </div>
+
+  <!-- Victory / Game Over Overlay -->
+  <div id="end-overlay" class="overlay-screen hidden">
+    <div class="overlay-card">
+      <div class="game-kicker" id="end-kicker">Defense Report</div>
+      <h2 class="game-title" id="end-title">Infection Cleared</h2>
+      <p class="game-sub" id="end-sub">Homeostasis restored.</p>
+      <div class="end-stats">
+        <div class="end-stat">
+          <div class="k">Wave</div>
+          <div class="v" id="end-wave">1</div>
+        </div>
+        <div class="end-stat">
+          <div class="k">Neutralized</div>
+          <div class="v" id="end-kills">0</div>
+        </div>
+        <div class="end-stat">
+          <div class="k">Peak Temp</div>
+          <div class="v" id="end-peak">37.0°C</div>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button id="btn-endless" class="btn-secondary hidden" type="button">Continue Endless</button>
+        <button id="btn-restart" class="btn-primary" type="button">Play Again</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

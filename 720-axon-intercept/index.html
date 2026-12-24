@@ -1,0 +1,769 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Axon Intercept</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #070a18;
+      --panel-bg: rgba(10, 15, 36, 0.84);
+      --panel-border: rgba(138, 178, 255, 0.28);
+      --text-main: #eef4ff;
+      --text-dim: #9ab0d6;
+      --cyan: #38e8ff;
+      --gold: #ffd166;
+      --crimson: #ff476f;
+      --amber: #ff9f43;
+      --emerald: #2ee6a6;
+      --violet: #b388ff;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', system-ui, -apple-system, sans-serif;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+    }
+
+    #game-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* HUD Overlay */
+    #hud-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    #hud-root.hidden {
+      display: none;
+    }
+
+    /* Top Telemetry Bar */
+    .hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      padding-left: 44px; /* clear top-left host Play menu */
+    }
+
+    .telemetry-grid {
+      display: flex;
+      flex: 1;
+      gap: 10px;
+      max-width: 980px;
+      flex-wrap: nowrap;
+    }
+
+    .metric-card {
+      flex: 1;
+      min-width: 0;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 7px 11px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+    }
+
+    .metric-card.alert {
+      border-color: var(--crimson);
+      box-shadow: 0 0 14px rgba(255, 71, 111, 0.45);
+    }
+
+    .metric-card.suppressed {
+      border-color: var(--violet);
+      box-shadow: 0 0 14px rgba(179, 136, 255, 0.4);
+    }
+
+    .metric-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+
+    .metric-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      white-space: nowrap;
+    }
+
+    .metric-value {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-main);
+      white-space: nowrap;
+    }
+
+    .metric-sub {
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-top: 3px;
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .bar-track {
+      height: 7px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.1);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 99px;
+      transition: width 0.12s linear;
+    }
+
+    .bar-distance { background: linear-gradient(90deg, var(--crimson), var(--amber)); }
+    .bar-immunity { background: linear-gradient(90deg, #38b6ff, var(--cyan), var(--gold)); }
+    .bar-tissue { background: linear-gradient(90deg, var(--emerald), #69f0ae); }
+    .bar-tissue.low { background: linear-gradient(90deg, var(--crimson), var(--amber)); }
+
+    .bar-target-marker {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: rgba(255, 255, 255, 0.85);
+      box-shadow: 0 0 6px #fff;
+    }
+
+    .hud-controls {
+      display: flex;
+      gap: 6px;
+      pointer-events: auto;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      border: 1px solid var(--panel-border);
+      background: var(--panel-bg);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--cyan);
+      background: rgba(22, 34, 72, 0.92);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.94);
+    }
+
+    /* Clinical Event Banner */
+    .banner-row {
+      display: flex;
+      justify-content: center;
+      margin-top: 6px;
+      min-height: 28px;
+    }
+
+    #event-banner {
+      background: rgba(11, 18, 44, 0.88);
+      border: 1px solid rgba(138, 178, 255, 0.35);
+      border-radius: 999px;
+      padding: 4px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      color: #d8e9ff;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
+      max-width: 92vw;
+      text-align: center;
+      transition: border-color 0.2s ease, color 0.2s ease;
+    }
+
+    #event-banner.warn {
+      border-color: var(--amber);
+      color: #ffe3b8;
+    }
+
+    #event-banner.danger {
+      border-color: var(--crimson);
+      color: #ffd0dc;
+      background: rgba(48, 10, 26, 0.9);
+    }
+
+    #event-banner.good {
+      border-color: var(--emerald);
+      color: #c8ffea;
+    }
+
+    /* Bottom Treatment Deck */
+    .hud-bottom {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    #action-hint {
+      font-size: 12px;
+      font-weight: 700;
+      color: #b8d3ff;
+      background: rgba(8, 13, 30, 0.78);
+      border: 1px solid rgba(138, 178, 255, 0.22);
+      border-radius: 999px;
+      padding: 3px 12px;
+      letter-spacing: 0.03em;
+    }
+
+    .treatment-bar {
+      display: flex;
+      gap: 8px;
+      pointer-events: auto;
+      max-width: 100%;
+      justify-content: center;
+      flex-wrap: nowrap;
+    }
+
+    .treat-btn {
+      position: relative;
+      overflow: hidden;
+      min-width: 136px;
+      min-height: 56px;
+      padding: 7px 11px;
+      border-radius: 11px;
+      border: 1.5px solid var(--panel-border);
+      background: var(--panel-bg);
+      color: var(--text-main);
+      font-family: inherit;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 2px;
+      transition: transform 0.1s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+    }
+
+    .treat-btn:active {
+      transform: scale(0.96);
+    }
+
+    .treat-btn.selected {
+      border-color: var(--accent, var(--cyan));
+      box-shadow: 0 0 16px color-mix(in srgb, var(--accent, var(--cyan)) 55%, transparent);
+      background: rgba(18, 28, 64, 0.94);
+    }
+
+    .treat-btn.on-cooldown {
+      opacity: 0.65;
+    }
+
+    .treat-btn.pulse-ready {
+      border-color: var(--gold);
+      box-shadow: 0 0 14px rgba(255, 209, 102, 0.48);
+    }
+
+    .treat-cd-fill {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      top: 0;
+      width: 0%;
+      background: rgba(4, 7, 18, 0.62);
+      pointer-events: none;
+      transition: width 0.08s linear;
+    }
+
+    .treat-top {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .treat-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--accent, #fff);
+      line-height: 1.15;
+    }
+
+    .treat-key {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.12);
+      color: var(--text-dim);
+    }
+
+    .treat-meta {
+      position: relative;
+      z-index: 1;
+      font-size: 11px;
+      color: var(--text-dim);
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .treat-cd-text {
+      font-weight: 700;
+      color: #fff;
+    }
+
+    /* Fullscreen Modal Overlays (Title / Result / Pause) */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: radial-gradient(circle at center, rgba(9, 14, 36, 0.52) 0%, rgba(5, 8, 22, 0.84) 100%);
+      backdrop-filter: blur(4px);
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      width: min(560px, 94vw);
+      background: rgba(10, 16, 40, 0.92);
+      border: 1.5px solid rgba(114, 186, 255, 0.42);
+      border-radius: 16px;
+      padding: 24px 26px;
+      box-shadow: 0 20px 55px rgba(0, 0, 0, 0.7), 0 0 32px rgba(56, 232, 255, 0.14);
+      text-align: center;
+    }
+
+    .eyebrow {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      margin-bottom: 6px;
+    }
+
+    .title-main {
+      font-size: clamp(32px, 5.5vw, 48px);
+      font-weight: 700;
+      margin: 0 0 10px;
+      letter-spacing: 0.06em;
+      background: linear-gradient(180deg, #ffffff 0%, #9fd7ff 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      line-height: 1.05;
+    }
+
+    .subtitle {
+      font-size: 14px;
+      line-height: 1.48;
+      color: #cddcf5;
+      margin: 0 0 16px;
+    }
+
+    .brief-pills {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 18px;
+      text-align: left;
+    }
+
+    .brief-pill {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(138, 178, 255, 0.2);
+      border-radius: 9px;
+      padding: 8px 10px;
+      font-size: 12px;
+      line-height: 1.35;
+      color: #d7e4fb;
+    }
+
+    .brief-pill strong {
+      display: block;
+      font-size: 12px;
+      margin-bottom: 2px;
+    }
+
+    .cta-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 210px;
+      min-height: 48px;
+      padding: 11px 28px;
+      border-radius: 12px;
+      border: 1.5px solid var(--cyan);
+      background: linear-gradient(180deg, #1b659e 0%, #103b66 100%);
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 0 24px rgba(56, 232, 255, 0.35);
+      transition: transform 0.12s ease, box-shadow 0.15s ease, filter 0.15s ease;
+    }
+
+    .cta-btn:hover {
+      filter: brightness(1.12);
+      box-shadow: 0 0 30px rgba(56, 232, 255, 0.55);
+    }
+
+    .cta-btn:active {
+      transform: scale(0.96);
+    }
+
+    .best-badge {
+      margin-top: 12px;
+      font-size: 12px;
+      color: var(--gold);
+      letter-spacing: 0.06em;
+      font-weight: 700;
+    }
+
+    .result-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 14px 0 16px;
+    }
+
+    .stat-box {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(138, 178, 255, 0.22);
+      border-radius: 9px;
+      padding: 8px;
+    }
+
+    .stat-box .s-lbl {
+      font-size: 11px;
+      color: var(--text-dim);
+      text-transform: uppercase;
+    }
+
+    .stat-box .s-val {
+      font-size: 18px;
+      font-weight: 700;
+      color: #fff;
+      margin-top: 2px;
+    }
+
+    .result-title-win {
+      color: var(--emerald);
+      font-size: clamp(26px, 4.5vw, 36px);
+      font-weight: 700;
+      margin: 0 0 8px;
+      letter-spacing: 0.05em;
+    }
+
+    .result-title-lose {
+      color: var(--crimson);
+      font-size: clamp(26px, 4.5vw, 36px);
+      font-weight: 700;
+      margin: 0 0 8px;
+      letter-spacing: 0.05em;
+    }
+
+    /* Compact Phone Landscape (e.g. 844x390) & Narrow Editor Pane (~820px) */
+    @media (max-width: 900px) {
+      .treat-btn {
+        min-width: 116px;
+        min-height: 48px;
+        padding: 5px 8px;
+      }
+      .treat-name { font-size: 12px; }
+      .treat-meta { font-size: 10px; }
+      .metric-card { padding: 5px 8px; }
+      .metric-value { font-size: 13px; }
+      .metric-label { font-size: 10px; }
+      .metric-sub { font-size: 10px; }
+    }
+
+    @media (max-height: 460px) {
+      #hud-root {
+        padding: 6px 10px;
+      }
+      .hud-top { padding-left: 44px; gap: 6px; }
+      .telemetry-grid { gap: 6px; }
+      .metric-card { padding: 4px 8px; }
+      .metric-sub { display: none; }
+      .banner-row { margin-top: 3px; min-height: 22px; }
+      #event-banner { font-size: 11px; padding: 2px 10px; }
+      #action-hint { display: none; }
+      .treat-btn { min-height: 44px; min-width: 112px; padding: 4px 8px; }
+      .modal-card { padding: 14px 18px; }
+      .brief-pills { margin-bottom: 10px; gap: 6px; }
+      .brief-pill { padding: 5px 8px; font-size: 11px; }
+      .subtitle { font-size: 12px; margin-bottom: 10px; }
+      .cta-btn { min-height: 44px; padding: 8px 22px; font-size: 15px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Live Gameplay HUD -->
+  <div id="hud-root" class="hidden">
+    <div>
+      <div class="hud-top">
+        <div class="telemetry-grid">
+          <div class="metric-card" id="card-distance">
+            <div class="metric-header">
+              <span class="metric-label">CNS Distance</span>
+              <span class="metric-value" id="val-distance">800 mm</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill bar-distance" id="bar-distance" style="width: 0%"></div>
+            </div>
+            <div class="metric-sub">
+              <span id="val-speed">18 mm/day</span>
+              <span id="val-day">Day 1</span>
+            </div>
+          </div>
+
+          <div class="metric-card" id="card-immunity">
+            <div class="metric-header">
+              <span class="metric-label">Adaptive Immunity</span>
+              <span class="metric-value" id="val-immunity">0%</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill bar-immunity" id="bar-immunity" style="width: 0%"></div>
+              <div class="bar-target-marker" id="bar-immunity-target" style="left: 0%"></div>
+            </div>
+            <div class="metric-sub">
+              <span id="val-doses">Vaccine: 0 / 4 Doses</span>
+              <span id="val-imm-state">Unprimed</span>
+            </div>
+          </div>
+
+          <div class="metric-card" id="card-tissue">
+            <div class="metric-header">
+              <span class="metric-label">Nerve Tissue</span>
+              <span class="metric-value" id="val-tissue">100%</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill bar-tissue" id="bar-tissue" style="width: 100%"></div>
+            </div>
+            <div class="metric-sub">
+              <span id="val-hotspots">Hotspots: 0</span>
+              <span id="val-tissue-state">Stable</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-controls">
+          <button class="icon-btn" id="btn-mute" aria-label="Toggle Mute" title="Mute / Unmute (M)">SFX</button>
+          <button class="icon-btn" id="btn-pause" aria-label="Pause Game" title="Pause (P)">II</button>
+        </div>
+      </div>
+
+      <div class="banner-row">
+        <div id="event-banner">Stealth neurotropic virus detected in peripheral nerve axon — evading bloodstream patrols.</div>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div id="action-hint">Select a treatment, then click any silver axon segment to deploy.</div>
+      <div class="treatment-bar" id="treatment-bar">
+        <button class="treat-btn selected" data-treat="immunoglobulin" style="--accent: #38e8ff;">
+          <div class="treat-cd-fill"></div>
+          <div class="treat-top">
+            <span class="treat-name">Immunoglobulin</span>
+            <span class="treat-key">1</span>
+          </div>
+          <div class="treat-meta">
+            <span>Slow virus</span>
+            <span class="treat-cd-text">READY</span>
+          </div>
+        </button>
+
+        <button class="treat-btn" data-treat="vaccine" style="--accent: #ffd166;">
+          <div class="treat-cd-fill"></div>
+          <div class="treat-top">
+            <span class="treat-name">Vaccine Booster</span>
+            <span class="treat-key">2</span>
+          </div>
+          <div class="treat-meta">
+            <span id="meta-vaccine">Dose 1 / 4</span>
+            <span class="treat-cd-text">CAST</span>
+          </div>
+        </button>
+
+        <button class="treat-btn" data-treat="precision" style="--accent: #ff7b72;">
+          <div class="treat-cd-fill"></div>
+          <div class="treat-top">
+            <span class="treat-name">Precision Clear</span>
+            <span class="treat-key">3</span>
+          </div>
+          <div class="treat-meta">
+            <span>Clear threat</span>
+            <span class="treat-cd-text">READY</span>
+          </div>
+        </button>
+
+        <button class="treat-btn" data-treat="suppress" style="--accent: #b388ff;">
+          <div class="treat-cd-fill"></div>
+          <div class="treat-top">
+            <span class="treat-name">Immune Suppress</span>
+            <span class="treat-key">4</span>
+          </div>
+          <div class="treat-meta">
+            <span>Calm spike</span>
+            <span class="treat-cd-text">CAST</span>
+          </div>
+        </button>
+
+        <button class="treat-btn" data-treat="glial" style="--accent: #2ee6a6;">
+          <div class="treat-cd-fill"></div>
+          <div class="treat-top">
+            <span class="treat-name">Glial Coating</span>
+            <span class="treat-key">5</span>
+          </div>
+          <div class="treat-meta">
+            <span>Shield axon</span>
+            <span class="treat-cd-text">READY</span>
+          </div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div id="title-overlay" class="overlay">
+    <div class="modal-card">
+      <div class="eyebrow">Neuro-Virology Response Simulation</div>
+      <h1 class="title-main">AXON INTERCEPT</h1>
+      <p class="subtitle">
+        A stealth neurotropic virus is creeping along peripheral nerve axons toward the Central Nervous System at millimeters per day—hidden from standard bloodstream immune patrols.
+      </p>
+      <div class="brief-pills">
+        <div class="brief-pill">
+          <strong style="color: var(--gold);">1. Ramp Adaptive Immunity</strong>
+          Administer timed Vaccine Boosters to reach 100% immunity and intercept the virus.
+        </div>
+        <div class="brief-pill">
+          <strong style="color: var(--cyan);">2. Stall Axonal Transport</strong>
+          Deploy Immunoglobulin directly onto infected axon segments to slow viral progression.
+        </div>
+        <div class="brief-pill">
+          <strong style="color: var(--emerald);">3. Shield &amp; Clear Nerve Lines</strong>
+          Wrap axons in Glial Coating and use Precision Clear on inflammation hotspots &amp; debris jams.
+        </div>
+        <div class="brief-pill">
+          <strong style="color: var(--violet);">4. Prevent Collateral Damage</strong>
+          Trigger temporary Immune Suppression if overactive immunity threatens nerve tissue.
+        </div>
+      </div>
+      <button id="btn-start" class="cta-btn">Begin Protocol</button>
+      <div id="title-best" class="best-badge"></div>
+    </div>
+  </div>
+
+  <!-- Pause Overlay -->
+  <div id="pause-overlay" class="overlay hidden">
+    <div class="modal-card" style="max-width: 380px;">
+      <div class="eyebrow">Simulation Paused</div>
+      <h2 class="title-main" style="font-size: 32px;">PROTOCOL PAUSED</h2>
+      <p class="subtitle">Take a moment to review the nerve highway before resuming.</p>
+      <button id="btn-resume" class="cta-btn">Resume</button>
+    </div>
+  </div>
+
+  <!-- Result Overlay -->
+  <div id="result-overlay" class="overlay hidden">
+    <div class="modal-card">
+      <div class="eyebrow" id="result-eyebrow">Clinical Outcome</div>
+      <h2 id="result-title" class="result-title-win">VIRUS INTERCEPTED</h2>
+      <p id="result-desc" class="subtitle"></p>
+      <div class="result-stats">
+        <div class="stat-box">
+          <div class="s-lbl">CNS Margin</div>
+          <div class="s-val" id="res-distance">0 mm</div>
+        </div>
+        <div class="stat-box">
+          <div class="s-lbl">Tissue Health</div>
+          <div class="s-val" id="res-tissue">100%</div>
+        </div>
+        <div class="stat-box">
+          <div class="s-lbl">Protocol Score</div>
+          <div class="s-val" id="res-score">0</div>
+        </div>
+      </div>
+      <button id="btn-restart" class="cta-btn">New Protocol</button>
+      <div id="result-best" class="best-badge"></div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

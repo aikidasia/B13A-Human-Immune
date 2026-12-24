@@ -1,0 +1,998 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Edge of Life Lab</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'Lilita One';
+      src: url('assets/fonts/LilitaOne-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Varela Round';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --ink: #163b42;
+      --ink-soft: #36636b;
+      --cream: #fffaf0;
+      --cream-card: rgba(255, 250, 240, 0.94);
+      --mint-bg: #e7f6f2;
+      --teal: #1d8a8a;
+      --teal-dark: #136166;
+      --amber: #e69d2c;
+      --coral: #e56b6f;
+      --violet: #7c5cbf;
+      --emerald: #2aa376;
+      --border: #204e56;
+      --shadow: 0 6px 18px rgba(22, 59, 66, 0.16);
+      --safe-top: max(10px, env(safe-area-inset-top));
+      --safe-bottom: max(10px, env(safe-area-inset-bottom));
+      --safe-left: max(12px, env(safe-area-inset-left));
+      --safe-right: max(12px, env(safe-area-inset-right));
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #e9f5f0;
+      font-family: 'Varela Round', sans-serif;
+      color: var(--ink);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Root HUD overlay */
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Title Overlay */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at center, rgba(255, 250, 240, 0.28) 0%, rgba(22, 59, 66, 0.34) 100%);
+      pointer-events: auto;
+    }
+
+    .title-card {
+      background: var(--cream-card);
+      border: 3px solid var(--border);
+      border-radius: 26px;
+      padding: 28px 34px;
+      max-width: 520px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 14px 36px rgba(22, 59, 66, 0.24), inset 0 0 0 4px rgba(29, 138, 138, 0.12);
+    }
+
+    .museum-badge {
+      display: inline-block;
+      background: #e3f5f1;
+      color: var(--teal-dark);
+      border: 2px solid var(--teal);
+      border-radius: 999px;
+      padding: 4px 14px;
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+
+    .title-card h1 {
+      font-family: 'Lilita One', cursive;
+      font-size: clamp(34px, 5vw, 52px);
+      line-height: 1.05;
+      margin: 0 0 10px;
+      color: var(--ink);
+      letter-spacing: 0.02em;
+      text-shadow: 0 3px 0 rgba(29, 138, 138, 0.16);
+    }
+
+    .title-subtitle {
+      font-size: 16px;
+      line-height: 1.45;
+      color: var(--ink-soft);
+      margin: 0 0 20px;
+    }
+
+    .title-pills {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 22px;
+    }
+
+    .title-pill {
+      background: #f4faf8;
+      border: 1.5px solid #96c7c3;
+      border-radius: 12px;
+      padding: 6px 11px;
+      font-size: 13px;
+      color: var(--ink);
+    }
+
+    .btn-primary {
+      font-family: 'Lilita One', cursive;
+      font-size: 22px;
+      letter-spacing: 0.04em;
+      background: linear-gradient(180deg, #2ab0a6 0%, #198180 100%);
+      color: #fffef9;
+      border: 3px solid var(--border);
+      border-radius: 16px;
+      padding: 13px 34px;
+      min-height: 52px;
+      cursor: pointer;
+      box-shadow: 0 5px 0 var(--border);
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+      pointer-events: auto;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.05);
+    }
+
+    .btn-primary:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 var(--border);
+    }
+
+    .btn-secondary {
+      font-family: 'Varela Round', sans-serif;
+      font-weight: 700;
+      font-size: 14px;
+      background: var(--cream-card);
+      color: var(--ink);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 14px;
+      min-height: 40px;
+      cursor: pointer;
+      box-shadow: 0 3px 0 rgba(22, 59, 66, 0.22);
+      pointer-events: auto;
+    }
+
+    .btn-secondary:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 rgba(22, 59, 66, 0.22);
+    }
+
+    /* Top HUD Bar */
+    #top-hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-pill {
+      background: var(--cream-card);
+      border: 2px solid var(--border);
+      border-radius: 14px;
+      padding: 6px 13px;
+      box-shadow: 0 3px 0 rgba(22, 59, 66, 0.14);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 14px;
+      pointer-events: auto;
+    }
+
+    .hud-pill strong {
+      font-family: 'Space Mono', monospace;
+      font-size: 15px;
+      color: var(--teal-dark);
+    }
+
+    .hud-pill.rp-pill strong {
+      color: #c2780c;
+    }
+
+    .hud-icon-btn {
+      background: var(--cream-card);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 6px 12px;
+      min-width: 44px;
+      min-height: 40px;
+      font-family: 'Varela Round', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+      cursor: pointer;
+      box-shadow: 0 3px 0 rgba(22, 59, 66, 0.14);
+      pointer-events: auto;
+    }
+
+    .hud-icon-btn:active {
+      transform: translateY(2px);
+    }
+
+    /* Center Status Toast */
+    #toast-banner {
+      position: fixed;
+      top: calc(var(--safe-top) + 52px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      max-width: min(560px, 86vw);
+      background: var(--cream-card);
+      border: 2.5px solid var(--border);
+      border-radius: 16px;
+      padding: 9px 18px;
+      text-align: center;
+      font-size: 14px;
+      line-height: 1.35;
+      color: var(--ink);
+      box-shadow: var(--shadow);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    #toast-banner.visible {
+      opacity: 1;
+    }
+
+    #toast-banner.toast-mutate {
+      background: #fff1f5;
+      border-color: #b8326a;
+      color: #6d163c;
+    }
+
+    #toast-banner.toast-good {
+      background: #ecfdf5;
+      border-color: #1f8a62;
+      color: #114d37;
+    }
+
+    #toast-banner.toast-rare {
+      background: #fff8e6;
+      border-color: #c98216;
+      color: #6b4305;
+    }
+
+    /* Middle Play Area (Left Diagnostic Tools + Right Specimen Readout) */
+    #mid-panels {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 0;
+      padding: 6px 0;
+    }
+
+    .side-panel {
+      background: var(--cream-card);
+      border: 2.5px solid var(--border);
+      border-radius: 20px;
+      padding: 12px;
+      width: 248px;
+      max-width: 28vw;
+      box-shadow: var(--shadow);
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .panel-title {
+      font-family: 'Lilita One', cursive;
+      font-size: 17px;
+      letter-spacing: 0.03em;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 2px dashed rgba(32, 78, 86, 0.2);
+      padding-bottom: 6px;
+      margin: 0;
+    }
+
+    .panel-tag {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      background: #e5f5f1;
+      color: var(--teal-dark);
+      padding: 2px 7px;
+      border-radius: 999px;
+      border: 1px solid #91c6bf;
+    }
+
+    /* Diagnostic Test Buttons */
+    .test-btn {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      width: 100%;
+      text-align: left;
+      background: #f6fbf9;
+      border: 2px solid #8ebdb7;
+      border-radius: 13px;
+      padding: 8px 10px;
+      min-height: 46px;
+      cursor: pointer;
+      color: var(--ink);
+      transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .test-btn:hover:not(:disabled) {
+      background: #eaf7f4;
+      border-color: var(--teal);
+    }
+
+    .test-btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .test-btn.tested {
+      background: #eef9f4;
+      border-color: var(--emerald);
+    }
+
+    .test-btn.auto-owned {
+      box-shadow: inset 0 0 0 2px rgba(230, 157, 44, 0.35);
+    }
+
+    .test-dot {
+      width: 28px;
+      height: 28px;
+      border-radius: 9px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Space Mono', monospace;
+      font-size: 13px;
+      font-weight: 700;
+      color: #fff;
+      border: 2px solid var(--border);
+    }
+
+    .test-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .test-name {
+      font-size: 13.5px;
+      font-weight: 700;
+      line-height: 1.15;
+    }
+
+    .test-sub {
+      font-size: 11.5px;
+      color: var(--ink-soft);
+      line-height: 1.2;
+      margin-top: 2px;
+    }
+
+    .test-status {
+      font-family: 'Space Mono', monospace;
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: #e7efee;
+      color: var(--ink-soft);
+      flex-shrink: 0;
+    }
+
+    .test-btn.tested .test-status {
+      background: #d3f3e6;
+      color: #146949;
+    }
+
+    /* Specimen Readout Card */
+    .readout-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .specimen-code {
+      font-family: 'Lilita One', cursive;
+      font-size: 18px;
+      color: var(--ink);
+    }
+
+    .rare-badge {
+      font-family: 'Space Mono', monospace;
+      font-size: 10px;
+      background: #fff2cc;
+      color: #9a5d05;
+      border: 1.5px solid #d69422;
+      border-radius: 999px;
+      padding: 2px 7px;
+    }
+
+    .readout-rows {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .readout-row {
+      background: #f6fbf9;
+      border: 1.5px solid #c5dfdb;
+      border-radius: 10px;
+      padding: 6px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .readout-row.revealed {
+      background: #ffffff;
+      border-color: var(--teal);
+    }
+
+    .readout-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .readout-label {
+      font-size: 11.5px;
+      color: var(--ink-soft);
+      font-weight: 700;
+    }
+
+    .readout-val {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 6px;
+      background: #e6efee;
+      color: #55767c;
+    }
+
+    .readout-val.pos {
+      background: #d2f5e6;
+      color: #126646;
+    }
+
+    .readout-val.mid {
+      background: #ede5ff;
+      color: #513296;
+    }
+
+    .readout-val.neg {
+      background: #ffe7e8;
+      color: #9e2d39;
+    }
+
+    .readout-note {
+      font-size: 11.5px;
+      color: var(--ink);
+      line-height: 1.25;
+    }
+
+    .sort-hint {
+      font-size: 12px;
+      color: var(--teal-dark);
+      background: #e6f6f2;
+      border-radius: 10px;
+      padding: 6px 8px;
+      text-align: center;
+      line-height: 1.3;
+    }
+
+    /* Bottom Spectrum Sorting Trays */
+    #spectrum-dock {
+      width: 100%;
+      max-width: 1020px;
+      margin: 0 auto;
+      pointer-events: auto;
+    }
+
+    .spectrum-axis {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      color: var(--ink);
+      margin-bottom: 5px;
+      padding: 3px 12px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, rgba(229, 107, 111, 0.25) 0%, rgba(124, 92, 191, 0.25) 50%, rgba(42, 163, 118, 0.28) 100%);
+      border: 1.5px solid rgba(32, 78, 86, 0.35);
+    }
+
+    .tray-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 9px;
+    }
+
+    .sort-tray {
+      position: relative;
+      background: var(--cream-card);
+      border: 2.5px solid var(--border);
+      border-radius: 16px;
+      padding: 9px 10px;
+      min-height: 76px;
+      cursor: pointer;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 3px;
+      box-shadow: 0 4px 0 rgba(22, 59, 66, 0.18);
+      transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
+    }
+
+    .sort-tray:hover:not(.disrupted) {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 0 rgba(22, 59, 66, 0.22);
+    }
+
+    .sort-tray.drag-over {
+      transform: translateY(-4px) scale(1.02);
+      border-color: var(--teal);
+      box-shadow: 0 0 0 4px rgba(42, 176, 166, 0.35);
+    }
+
+    .tray-bar {
+      height: 6px;
+      width: 100%;
+      border-radius: 999px;
+      margin-bottom: 3px;
+    }
+
+    .tray-title {
+      font-family: 'Lilita One', cursive;
+      font-size: 16px;
+      line-height: 1.1;
+      color: var(--ink);
+    }
+
+    .tray-desc {
+      font-size: 11.5px;
+      line-height: 1.25;
+      color: var(--ink-soft);
+    }
+
+    /* Disrupted / Bio-Glitched Tray */
+    .sort-tray.disrupted {
+      background: #fff0f6;
+      border-color: #b8326a;
+      animation: trayJitter 0.38s infinite alternate;
+    }
+
+    @keyframes trayJitter {
+      from { transform: rotate(-0.6deg); }
+      to { transform: rotate(0.6deg); }
+    }
+
+    .decon-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(114, 24, 66, 0.88);
+      border-radius: 13px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 6px;
+      color: #fff8fa;
+      text-align: center;
+    }
+
+    .decon-label {
+      font-family: 'Space Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.05em;
+    }
+
+    .decon-btn {
+      font-family: 'Lilita One', cursive;
+      font-size: 14px;
+      background: #44d4a0;
+      color: #10382d;
+      border: 2px solid #10382d;
+      border-radius: 10px;
+      padding: 5px 12px;
+      min-height: 34px;
+      cursor: pointer;
+    }
+
+    /* Mascot Speech Bubble */
+    #mascot-bubble {
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: calc(var(--safe-bottom) + 122px);
+      z-index: 28;
+      max-width: min(320px, 76vw);
+      background: #fffdf5;
+      border: 2.5px solid var(--border);
+      border-radius: 18px;
+      padding: 9px 15px;
+      font-size: 13px;
+      line-height: 1.3;
+      color: var(--ink);
+      text-align: center;
+      box-shadow: var(--shadow);
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+
+    #mascot-bubble strong {
+      display: block;
+      font-family: 'Lilita One', cursive;
+      font-size: 16px;
+      color: var(--teal-dark);
+      margin-bottom: 2px;
+    }
+
+    /* Modals (Round Upgrade Shop & Field Guide) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 45;
+      background: rgba(18, 46, 52, 0.56);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      background: var(--cream);
+      border: 3px solid var(--border);
+      border-radius: 24px;
+      padding: 22px 24px;
+      max-width: 680px;
+      width: 100%;
+      max-height: 88dvh;
+      overflow-y: auto;
+      box-shadow: 0 18px 40px rgba(16, 44, 50, 0.3);
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .modal-head h2 {
+      font-family: 'Lilita One', cursive;
+      font-size: 28px;
+      margin: 0;
+      color: var(--ink);
+    }
+
+    .summary-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: #e9f7f3;
+      border: 2px solid #96c7c1;
+      border-radius: 14px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+      font-size: 14px;
+    }
+
+    .summary-strip span strong {
+      font-family: 'Space Mono', monospace;
+      color: var(--teal-dark);
+    }
+
+    .upgrade-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .upgrade-card {
+      background: #ffffff;
+      border: 2px solid #95c4be;
+      border-radius: 16px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .upgrade-card.owned {
+      background: #eefaf4;
+      border-color: var(--emerald);
+    }
+
+    .upgrade-name {
+      font-family: 'Lilita One', cursive;
+      font-size: 17px;
+      color: var(--ink);
+    }
+
+    .upgrade-desc {
+      font-size: 12.5px;
+      color: var(--ink-soft);
+      line-height: 1.3;
+    }
+
+    .upgrade-buy-btn {
+      font-family: 'Space Mono', monospace;
+      font-size: 12.5px;
+      padding: 8px 12px;
+      min-height: 38px;
+      border-radius: 10px;
+      border: 2px solid var(--border);
+      background: #ffda83;
+      color: var(--ink);
+      cursor: pointer;
+    }
+
+    .upgrade-buy-btn:disabled {
+      opacity: 0.52;
+      cursor: default;
+      background: #e2ecea;
+    }
+
+    .upgrade-buy-btn.installed {
+      background: #c8f3e1;
+      color: #115c3f;
+      opacity: 1;
+    }
+
+    .guide-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .guide-item {
+      background: #ffffff;
+      border: 2px solid #b8d8d4;
+      border-radius: 14px;
+      padding: 10px 12px;
+      font-size: 13px;
+      line-height: 1.35;
+    }
+
+    .guide-item strong {
+      display: block;
+      font-family: 'Lilita One', cursive;
+      font-size: 16px;
+      margin-bottom: 3px;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    /* Compact Landscape Phone & Editor Pane Adjustments */
+    @media (max-width: 900px) {
+      .side-panel {
+        width: 205px;
+        padding: 9px;
+        gap: 6px;
+      }
+      .panel-title { font-size: 15px; }
+      .test-btn { padding: 6px 8px; min-height: 40px; }
+      .test-name { font-size: 12.5px; }
+      .test-sub { font-size: 10.5px; }
+      .tray-title { font-size: 14px; }
+      .tray-desc { font-size: 10.5px; }
+    }
+
+    @media (max-height: 460px) {
+      #ui-root { padding: 6px 10px; }
+      .hud-pill { padding: 4px 9px; font-size: 12px; }
+      .hud-icon-btn { min-height: 34px; padding: 4px 9px; font-size: 12px; }
+      .side-panel { width: 196px; padding: 7px; gap: 4px; }
+      .test-btn { min-height: 36px; padding: 4px 7px; }
+      .test-sub { display: none; }
+      .readout-note { display: none; }
+      .sort-hint { display: none; }
+      .sort-tray { min-height: 54px; padding: 6px 8px; }
+      .tray-desc { display: none; }
+      .spectrum-axis { font-size: 10px; margin-bottom: 3px; }
+      .upgrade-grid, .guide-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-root">
+    <!-- Top HUD -->
+    <div id="top-hud" class="hidden">
+      <div class="hud-group">
+        <div class="hud-pill">Round <strong id="hud-round">1</strong></div>
+        <div class="hud-pill">Specimen <strong id="hud-progress">1/5</strong></div>
+        <div class="hud-pill rp-pill">Research <strong id="hud-rp">0 RP</strong></div>
+        <div class="hud-pill">Catalog <strong id="hud-catalog">0/8</strong></div>
+      </div>
+      <div class="hud-group">
+        <button id="btn-guide" class="hud-icon-btn" type="button" aria-label="Field Guide">? Guide</button>
+        <button id="btn-mute" class="hud-icon-btn" type="button" aria-label="Toggle Audio">SFX On</button>
+      </div>
+    </div>
+
+    <!-- Center Toast -->
+    <div id="toast-banner" role="status" aria-live="polite"></div>
+
+    <!-- Middle Side Panels -->
+    <div id="mid-panels" class="hidden">
+      <!-- Left: Diagnostic Tests -->
+      <section class="side-panel" aria-label="Diagnostic Tests">
+        <h2 class="panel-title">Lab Tests <span class="panel-tag">NO RUSH</span></h2>
+        <div id="test-buttons"></div>
+      </section>
+
+      <!-- Right: Specimen Readout -->
+      <section class="side-panel" aria-label="Specimen Readout">
+        <div class="readout-header">
+          <span class="specimen-code" id="readout-code">Sample #01</span>
+          <span class="rare-badge hidden" id="readout-rare">RARE</span>
+        </div>
+        <div class="readout-rows" id="readout-rows"></div>
+        <div class="sort-hint" id="sort-hint">Run tests, then tap or drag to a tray below.</div>
+      </section>
+    </div>
+
+    <!-- Bottom: Spectrum Sorting Trays -->
+    <section id="spectrum-dock" class="hidden" aria-label="Living vs Non-Living Sorting Trays">
+      <div class="spectrum-axis">
+        <span>◄ NON-LIVING CHEMISTRY</span>
+        <span>EDGE OF LIFE</span>
+        <span>LIVING CELLULAR ►</span>
+      </div>
+      <div class="tray-grid" id="tray-grid"></div>
+    </section>
+  </div>
+
+  <!-- Mascot Celebration Callout -->
+  <div id="mascot-bubble" class="hidden"></div>
+
+  <!-- Title Overlay -->
+  <div id="title-overlay">
+    <div class="title-card">
+      <div class="museum-badge">Micro-Taxonomy Exhibit #719</div>
+      <h1>EDGE OF LIFE LAB</h1>
+      <p class="title-subtitle">
+        Test mystery microscopic specimens and sort them along the blurry border between chemistry and life.
+      </p>
+      <div class="title-pills">
+        <span class="title-pill">🧪 4 Lab Diagnostics</span>
+        <span class="title-pill">🧬 Giant Viruses &amp; Viroids</span>
+        <span class="title-pill">🤖 Robotic Pipettes</span>
+        <span class="title-pill">🌿 Calm · No Timers</span>
+      </div>
+      <button id="btn-start" class="btn-primary" type="button">ENTER LAB</button>
+    </div>
+  </div>
+
+  <!-- Between-Round Robotic Pipette Shop Modal -->
+  <div id="round-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="round-modal-title">Round 1 Complete!</h2>
+        <div class="hud-pill rp-pill">Budget <strong id="modal-rp">0 RP</strong></div>
+      </div>
+      <div class="summary-strip" id="round-summary-strip"></div>
+      <h3 style="font-family:'Lilita One',cursive;margin:0 0 8px;font-size:19px;">Hire Automated Robotic Pipettes</h3>
+      <div class="upgrade-grid" id="upgrade-grid"></div>
+      <div class="modal-footer">
+        <button id="btn-next-round" class="btn-primary" type="button">NEXT ROUND →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Field Guide Modal -->
+  <div id="guide-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>Taxonomy Field Guide</h2>
+        <button id="btn-close-guide" class="btn-secondary" type="button">Close</button>
+      </div>
+      <div class="guide-grid">
+        <div class="guide-item">
+          <strong style="color:#c4454c;">1. Pure Chemistry / Viroid</strong>
+          Naked circular RNA or misfolded proteins. <b>No protein capsid/shell</b>, no metabolism, no ribosomes.
+        </div>
+        <div class="guide-item">
+          <strong style="color:#3668b8;">2. Classic Virus / Virophage</strong>
+          Compact DNA or RNA inside a <b>protein capsid</b>. No metabolism, no ribosomes; needs a host (or a giant virus!).
+        </div>
+        <div class="guide-item">
+          <strong style="color:#7c5cbf;">3. Giant / Edge-of-Life Virus</strong>
+          Huge DNA genome with translation-like genes, bigger than bacteria—yet still <b>no ribosomes</b> and host-dependent.
+        </div>
+        <div class="guide-item">
+          <strong style="color:#1e8c64;">4. Cellular / Living</strong>
+          Complete cell with <b>active ATP metabolism</b>, <b>ribosomes</b>, DNA, and independent replication.
+        </div>
+      </div>
+      <p style="font-size:13px;color:var(--ink-soft);margin:0 0 12px;">
+        <strong>Tip:</strong> Misclassified samples mutate and temporarily disrupt an adjacent tray—just tap <b>Decontaminate</b> to clear it and try again!
+      </p>
+      <div class="modal-footer">
+        <button id="btn-close-guide-2" class="btn-primary" type="button" style="font-size:18px;padding:10px 24px;min-height:44px;">BACK TO MICROSCOPE</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

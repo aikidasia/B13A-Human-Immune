@@ -1,0 +1,912 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Immune Dojo Trainer</title>
+  <style>
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --lab-navy: #0b2545;
+      --lab-teal: #0ea5a4;
+      --lab-cyan: #22d3ee;
+      --lab-ice: #f0f9ff;
+      --lab-white: #ffffff;
+      --lab-gold: #f59e0b;
+      --lab-gold-bright: #fde047;
+      --lab-coral: #ef4444;
+      --glass-bg: rgba(11, 37, 69, 0.86);
+      --glass-light: rgba(240, 249, 255, 0.94);
+      --border-cyan: rgba(34, 211, 238, 0.55);
+      --font-display: 'ChakraPetch', system-ui, sans-serif;
+      --font-body: 'VarelaRound', system-ui, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #dff4fb;
+      font-family: var(--font-body);
+      color: var(--lab-navy);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      touch-action: none;
+    }
+
+    #game-container canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+      touch-action: none;
+    }
+
+    /* Fullscreen UI layer */
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      z-index: 20;
+    }
+
+    /* Top HUD Bar */
+    #hud-top {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      width: 100%;
+    }
+
+    #hud-top.visible {
+      display: flex;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-pill {
+      background: var(--glass-bg);
+      color: var(--lab-white);
+      border: 1.5px solid var(--border-cyan);
+      border-radius: 12px;
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 4px 14px rgba(11, 37, 69, 0.22);
+      backdrop-filter: blur(6px);
+    }
+
+    .hud-label {
+      font-family: var(--font-display);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--lab-cyan);
+    }
+
+    .hud-value {
+      font-family: var(--font-display);
+      font-size: 15px;
+      color: var(--lab-white);
+      white-space: nowrap;
+    }
+
+    .hud-value.gold {
+      color: var(--lab-gold-bright);
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      background: var(--glass-bg);
+      color: var(--lab-white);
+      border: 1.5px solid var(--border-cyan);
+      border-radius: 12px;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0 12px;
+      font-family: var(--font-display);
+      font-size: 14px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: 0 4px 12px rgba(11, 37, 69, 0.22);
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .icon-btn:hover, .icon-btn:focus-visible {
+      background: rgba(14, 165, 164, 0.9);
+      outline: none;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Objective Banner (bottom-center during active phases) */
+    #objective-bar {
+      display: none;
+      align-self: center;
+      background: var(--glass-bg);
+      color: var(--lab-white);
+      border: 1.5px solid var(--border-cyan);
+      border-radius: 999px;
+      padding: 8px 18px;
+      font-size: 14px;
+      box-shadow: 0 6px 18px rgba(11, 37, 69, 0.28);
+      text-align: center;
+      max-width: min(92vw, 680px);
+    }
+
+    #objective-bar.visible {
+      display: block;
+    }
+
+    #objective-bar strong {
+      font-family: var(--font-display);
+      color: var(--lab-gold-bright);
+      margin-right: 6px;
+    }
+
+    /* Invasion Fast-Forward Clock Banner */
+    #invasion-banner {
+      display: none;
+      align-self: center;
+      background: linear-gradient(135deg, rgba(11, 37, 69, 0.94), rgba(15, 76, 117, 0.94));
+      border: 2px solid var(--lab-gold);
+      border-radius: 16px;
+      padding: 10px 20px;
+      color: var(--lab-white);
+      box-shadow: 0 8px 28px rgba(245, 158, 11, 0.32);
+      text-align: center;
+      gap: 14px;
+      align-items: center;
+    }
+
+    #invasion-banner.visible {
+      display: flex;
+    }
+
+    .clock-readout {
+      font-family: var(--font-display);
+      font-size: 26px;
+      color: var(--lab-gold-bright);
+      min-width: 118px;
+    }
+
+    .clock-vs {
+      font-size: 13px;
+      color: #bae6fd;
+      text-align: left;
+      line-height: 1.3;
+    }
+
+    /* Title Overlay */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 30;
+      pointer-events: auto;
+      background: radial-gradient(circle at center, rgba(11, 37, 69, 0.25) 0%, rgba(11, 37, 69, 0.52) 100%);
+      transition: opacity 0.25s ease;
+    }
+
+    #title-overlay.hidden {
+      display: none;
+      pointer-events: none;
+    }
+
+    .title-card {
+      background: linear-gradient(160deg, rgba(255, 255, 255, 0.95), rgba(224, 247, 254, 0.94));
+      border: 2.5px solid var(--lab-cyan);
+      border-radius: 24px;
+      padding: 28px 32px;
+      max-width: 540px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 18px 48px rgba(11, 37, 69, 0.28), 0 0 0 4px rgba(34, 211, 238, 0.18);
+    }
+
+    .title-badge {
+      display: inline-block;
+      font-family: var(--font-display);
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #0e7490;
+      background: rgba(34, 211, 238, 0.2);
+      border: 1px solid rgba(14, 165, 164, 0.35);
+      border-radius: 999px;
+      padding: 5px 14px;
+      margin-bottom: 12px;
+    }
+
+    .title-heading {
+      font-family: var(--font-display);
+      font-size: clamp(28px, 5vw, 44px);
+      line-height: 1.08;
+      color: var(--lab-navy);
+      margin-bottom: 10px;
+      letter-spacing: 0.02em;
+    }
+
+    .title-sub {
+      font-size: 15px;
+      line-height: 1.45;
+      color: #1e4066;
+      margin-bottom: 20px;
+    }
+
+    .title-steps {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 22px;
+    }
+
+    .step-chip {
+      background: rgba(14, 165, 164, 0.1);
+      border: 1px solid rgba(14, 165, 164, 0.28);
+      border-radius: 12px;
+      padding: 8px 6px;
+      font-size: 12px;
+      color: var(--lab-navy);
+      line-height: 1.25;
+    }
+
+    .step-chip b {
+      display: block;
+      font-family: var(--font-display);
+      color: #0e7490;
+      font-size: 13px;
+      margin-bottom: 2px;
+    }
+
+    .primary-btn {
+      pointer-events: auto;
+      font-family: var(--font-display);
+      font-size: 18px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--lab-white);
+      background: linear-gradient(135deg, #0ea5a4, #0284c7);
+      border: 2px solid #7dd3fc;
+      border-radius: 14px;
+      padding: 13px 30px;
+      min-height: 48px;
+      cursor: pointer;
+      box-shadow: 0 8px 22px rgba(2, 132, 199, 0.34);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .primary-btn:hover, .primary-btn:focus-visible {
+      filter: brightness(1.08);
+      outline: none;
+    }
+
+    .primary-btn:active {
+      transform: scale(0.96);
+    }
+
+    .primary-btn.gold-btn {
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      border-color: #fde047;
+      box-shadow: 0 8px 22px rgba(245, 158, 11, 0.36);
+    }
+
+    /* Blueprint Mixer Modal (Prep Phase) */
+    #mixer-overlay {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 25;
+      pointer-events: auto;
+      background: rgba(11, 37, 69, 0.42);
+      overflow-y: auto;
+    }
+
+    #mixer-overlay.visible {
+      display: flex;
+    }
+
+    .mixer-panel {
+      background: linear-gradient(165deg, rgba(11, 37, 69, 0.95), rgba(15, 58, 95, 0.95));
+      border: 2px solid var(--lab-cyan);
+      border-radius: 22px;
+      padding: 20px 22px;
+      max-width: 920px;
+      width: 100%;
+      color: var(--lab-white);
+      box-shadow: 0 20px 50px rgba(11, 37, 69, 0.45), 0 0 24px rgba(34, 211, 238, 0.2);
+      max-height: 92dvh;
+      overflow-y: auto;
+    }
+
+    .mixer-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .mixer-title {
+      font-family: var(--font-display);
+      font-size: clamp(20px, 3vw, 26px);
+      color: var(--lab-white);
+    }
+
+    .mixer-subtitle {
+      font-size: 13px;
+      color: #bae6fd;
+    }
+
+    .blueprint-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .blueprint-card {
+      pointer-events: auto;
+      background: rgba(255, 255, 255, 0.08);
+      border: 2px solid rgba(34, 211, 238, 0.35);
+      border-radius: 16px;
+      padding: 12px;
+      text-align: left;
+      color: var(--lab-white);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: transform 0.14s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .blueprint-card:hover {
+      border-color: var(--lab-cyan);
+      background: rgba(34, 211, 238, 0.14);
+      transform: translateY(-2px);
+    }
+
+    .blueprint-card.selected {
+      border-color: var(--lab-gold-bright);
+      background: rgba(245, 158, 11, 0.16);
+      box-shadow: 0 0 18px rgba(253, 224, 71, 0.28);
+    }
+
+    .blueprint-card.completed::after {
+      content: 'BADGE EARNED';
+      font-family: var(--font-display);
+      font-size: 10px;
+      color: var(--lab-navy);
+      background: var(--lab-gold-bright);
+      border-radius: 6px;
+      padding: 2px 6px;
+      align-self: flex-start;
+    }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .card-icon {
+      width: 52px;
+      height: 52px;
+      object-fit: contain;
+      flex-shrink: 0;
+      filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35));
+    }
+
+    .card-name {
+      font-family: var(--font-display);
+      font-size: 15px;
+      line-height: 1.18;
+      color: var(--lab-white);
+    }
+
+    .card-route {
+      font-size: 11px;
+      color: #7dd3fc;
+      line-height: 1.25;
+      margin-top: 2px;
+    }
+
+    .card-desc {
+      font-size: 12px;
+      color: #e0f2fe;
+      line-height: 1.32;
+    }
+
+    .stat-rows {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-top: auto;
+    }
+
+    .stat-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: #bae6fd;
+    }
+
+    .stat-row span:first-child {
+      width: 58px;
+      flex-shrink: 0;
+    }
+
+    .stat-bar {
+      flex: 1;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.15);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .stat-fill {
+      height: 100%;
+      border-radius: 99px;
+      background: linear-gradient(90deg, #22d3ee, #38bdf8);
+    }
+
+    .stat-fill.gold {
+      background: linear-gradient(90deg, #f59e0b, #fde047);
+    }
+
+    .mixer-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .control-hint {
+      font-size: 13px;
+      color: #bae6fd;
+    }
+
+    /* Antigen Memory Vault Matcher */
+    #vault-overlay {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 26;
+      pointer-events: auto;
+      background: rgba(11, 37, 69, 0.36);
+    }
+
+    #vault-overlay.visible {
+      display: flex;
+    }
+
+    .vault-panel {
+      background: linear-gradient(165deg, rgba(11, 37, 69, 0.96), rgba(14, 65, 102, 0.96));
+      border: 2.5px solid var(--lab-gold);
+      border-radius: 22px;
+      padding: 20px 24px;
+      max-width: 500px;
+      width: 100%;
+      text-align: center;
+      color: var(--lab-white);
+      box-shadow: 0 18px 46px rgba(11, 37, 69, 0.48), 0 0 28px rgba(245, 158, 11, 0.25);
+    }
+
+    .vault-target-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 14px;
+      background: rgba(34, 211, 238, 0.14);
+      border: 1.5px solid var(--lab-cyan);
+      border-radius: 16px;
+      padding: 10px 18px;
+      margin: 12px 0 16px;
+    }
+
+    .vault-choices {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .vault-btn {
+      pointer-events: auto;
+      background: rgba(255, 255, 255, 0.1);
+      border: 2px solid rgba(34, 211, 238, 0.45);
+      border-radius: 14px;
+      padding: 12px 8px;
+      min-height: 88px;
+      color: var(--lab-white);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-family: var(--font-display);
+      font-size: 13px;
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .vault-btn:hover {
+      border-color: var(--lab-gold-bright);
+      background: rgba(245, 158, 11, 0.2);
+      transform: translateY(-2px);
+    }
+
+    .vault-btn.wrong {
+      border-color: var(--lab-coral);
+      background: rgba(239, 68, 68, 0.22);
+    }
+
+    #vault-feedback {
+      min-height: 20px;
+      font-size: 13px;
+      color: var(--lab-gold-bright);
+    }
+
+    /* Summary Overlay (Post-Invasion Payoff) */
+    #summary-overlay {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 28;
+      pointer-events: auto;
+      background: rgba(11, 37, 69, 0.42);
+    }
+
+    #summary-overlay.visible {
+      display: flex;
+    }
+
+    .summary-card {
+      background: linear-gradient(165deg, rgba(255, 255, 255, 0.97), rgba(236, 253, 255, 0.96));
+      border: 3px solid var(--lab-gold);
+      border-radius: 24px;
+      padding: 24px 28px;
+      max-width: 520px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 20px 52px rgba(11, 37, 69, 0.36), 0 0 32px rgba(245, 158, 11, 0.3);
+    }
+
+    .summary-hero {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      margin-bottom: 12px;
+    }
+
+    .summary-hero img {
+      width: 64px;
+      height: 64px;
+      object-fit: contain;
+    }
+
+    .summary-title {
+      font-family: var(--font-display);
+      font-size: clamp(22px, 4vw, 30px);
+      color: var(--lab-navy);
+      line-height: 1.1;
+    }
+
+    .summary-compare {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin: 14px 0 16px;
+    }
+
+    .compare-box {
+      border-radius: 14px;
+      padding: 10px 12px;
+      border: 1.5px solid;
+    }
+
+    .compare-box.trained {
+      background: rgba(14, 165, 164, 0.12);
+      border-color: var(--lab-teal);
+    }
+
+    .compare-box.unprepared {
+      background: rgba(239, 68, 68, 0.08);
+      border-color: rgba(239, 68, 68, 0.4);
+    }
+
+    .compare-label {
+      font-family: var(--font-display);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #334155;
+    }
+
+    .compare-time {
+      font-family: var(--font-display);
+      font-size: 22px;
+      margin-top: 2px;
+    }
+
+    .compare-box.trained .compare-time {
+      color: #0e7490;
+    }
+
+    .compare-box.unprepared .compare-time {
+      color: #b91c1c;
+    }
+
+    .summary-stats {
+      font-size: 14px;
+      color: #1e4066;
+      margin-bottom: 18px;
+      line-height: 1.45;
+    }
+
+    .summary-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    /* Gold Pulse Flash */
+    #gold-flash {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 40;
+      opacity: 0;
+      background: radial-gradient(circle at center, rgba(253, 224, 71, 0.72), rgba(245, 158, 11, 0.32) 60%, rgba(245, 158, 11, 0) 100%);
+      transition: opacity 0.45s ease-out;
+    }
+
+    #gold-flash.active {
+      opacity: 1;
+      transition: opacity 0.08s ease-in;
+    }
+
+    /* Responsive adjustments for editor pane and mobile landscape */
+    @media (max-width: 860px) {
+      .blueprint-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-height: 460px) {
+      #ui-layer {
+        padding: 6px 10px;
+      }
+      .hud-pill {
+        padding: 4px 9px;
+      }
+      .hud-value {
+        font-size: 13px;
+      }
+      .title-card {
+        padding: 16px 20px;
+      }
+      .title-steps {
+        margin-bottom: 12px;
+      }
+      .mixer-panel {
+        padding: 12px 14px;
+      }
+      .blueprint-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+      .blueprint-card {
+        padding: 8px;
+        gap: 4px;
+      }
+      .card-icon {
+        width: 36px;
+        height: 36px;
+      }
+      .card-desc {
+        display: none;
+      }
+      .summary-card {
+        padding: 14px 18px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="gold-flash"></div>
+
+  <div id="ui-layer">
+    <div id="hud-top">
+      <div class="hud-group" id="hud-left-spacer">
+        <div class="hud-pill">
+          <div>
+            <div class="hud-label">Phase</div>
+            <div class="hud-value" id="hud-phase">PREP LAB</div>
+          </div>
+        </div>
+        <div class="hud-pill">
+          <div>
+            <div class="hud-label">Platform</div>
+            <div class="hud-value" id="hud-platform">mRNA Spike</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <div class="hud-pill">
+          <div>
+            <div class="hud-label">Activation</div>
+            <div class="hud-value" id="hud-speed">1.0x</div>
+          </div>
+        </div>
+        <div class="hud-pill">
+          <div>
+            <div class="hud-label">Memory Badges</div>
+            <div class="hud-value gold" id="hud-badges">0</div>
+          </div>
+        </div>
+        <button class="icon-btn" id="btn-mute" type="button" aria-label="Toggle Audio">SFX ON</button>
+      </div>
+    </div>
+
+    <div id="invasion-banner">
+      <div class="clock-readout" id="invasion-clock">0.0 HRS</div>
+      <div class="clock-vs">
+        <strong style="color:#fde047; font-family:var(--font-display);">MEMORY CELLS DEPLOYED!</strong><br>
+        Unprepared immune response: <span style="color:#fca5a5;">14 Days (336 hrs)</span>
+      </div>
+    </div>
+
+    <div id="objective-bar">
+      <strong id="obj-tag">DELIVER:</strong>
+      <span id="obj-text">Guide the Lipid Nanoparticle through shifting gates to the Ribosome!</span>
+    </div>
+  </div>
+
+  <!-- Title Screen Overlay -->
+  <div id="title-overlay">
+    <div class="title-card">
+      <div class="title-badge">Safe Immunology Cellular Lab</div>
+      <h1 class="title-heading">IMMUNE DOJO TRAINER</h1>
+      <p class="title-sub">
+        Design harmless vaccine blueprints, guide them through shifting cellular gates, and train Memory Cells to neutralize real viruses in hours instead of weeks!
+      </p>
+      <div class="title-steps">
+        <div class="step-chip"><b>1. Blueprint</b>Pick a safe vaccine platform</div>
+        <div class="step-chip"><b>2. Deliver</b>Pass gates &amp; boost scouts</div>
+        <div class="step-chip"><b>3. Defend</b>Unlock Memory Vault &amp; repel virus</div>
+      </div>
+      <button class="primary-btn" id="btn-start" type="button">START TRAINING</button>
+    </div>
+  </div>
+
+  <!-- Blueprint Mixer Overlay -->
+  <div id="mixer-overlay">
+    <div class="mixer-panel">
+      <div class="mixer-header">
+        <div>
+          <h2 class="mixer-title">VACCINE PLATFORM BLUEPRINT MIXER</h2>
+          <p class="mixer-subtitle">Select a harmless training blueprint — zero real-pathogen damage!</p>
+        </div>
+      </div>
+      <div class="blueprint-grid" id="blueprint-grid"></div>
+      <div class="mixer-footer">
+        <div class="control-hint" id="mixer-control-hint">Controls: WASD / Arrow Keys or Click &amp; Drag to steer</div>
+        <button class="primary-btn gold-btn" id="btn-launch" type="button">LAUNCH PAYLOAD</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Antigen Memory Vault Overlay -->
+  <div id="vault-overlay">
+    <div class="vault-panel">
+      <div class="title-badge" style="color:#fde047; background:rgba(245,158,11,0.18); border-color:rgba(253,224,71,0.4);">Antigen Memory Vault</div>
+      <h2 class="mixer-title" style="margin-bottom:4px;">MATCH THE TARGET ANTIGEN SHAPE</h2>
+      <p class="mixer-subtitle">Unlock the Memory Vault to mint Memory-Cell Badges!</p>
+      <div class="vault-target-box">
+        <div id="vault-target-svg"></div>
+        <div style="text-align:left;">
+          <div class="hud-label">Printed Poster</div>
+          <div class="hud-value" id="vault-target-label">Triangle Spike</div>
+        </div>
+      </div>
+      <div class="vault-choices" id="vault-choices"></div>
+      <div id="vault-feedback"></div>
+    </div>
+  </div>
+
+  <!-- Post-Invasion Summary Overlay -->
+  <div id="summary-overlay">
+    <div class="summary-card">
+      <div class="summary-hero">
+        <img src="assets/sprites/memory_cell.png" alt="Memory Cell Badge">
+        <div style="text-align:left;">
+          <div class="title-badge" style="margin-bottom:4px;">Zero Pathogen Damage</div>
+          <h2 class="summary-title" id="summary-headline">NEUTRALIZED IN 4 HOURS!</h2>
+        </div>
+      </div>
+      <div class="summary-compare">
+        <div class="compare-box trained">
+          <div class="compare-label">Trained Memory Cells</div>
+          <div class="compare-time" id="summary-trained-time">4 Hours</div>
+        </div>
+        <div class="compare-box unprepared">
+          <div class="compare-label">Unprepared Response</div>
+          <div class="compare-time">14 Days</div>
+        </div>
+      </div>
+      <p class="summary-stats" id="summary-stats"></p>
+      <div class="summary-actions">
+        <button class="primary-btn" id="btn-next-platform" type="button">TRY ANOTHER PLATFORM</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <script src="dist/bundle.js"></script>
+</body>
+</html>
