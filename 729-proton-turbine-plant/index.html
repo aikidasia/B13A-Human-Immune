@@ -1,0 +1,621 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Proton Turbine Plant</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #09061a;
+      --panel-bg: rgba(13, 10, 34, 0.86);
+      --panel-border: rgba(255, 132, 36, 0.42);
+      --orange: #ff7a18;
+      --amber: #ffbe2e;
+      --cyan: #2ce6ff;
+      --crimson: #ff3366;
+      --mint: #3ef2a8;
+      --text-main: #f4f3ff;
+      --text-dim: #a9a4d4;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'ChakraPetch', system-ui, sans-serif;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* HUD Overlay Root */
+    #hud-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    }
+
+    .hud-hidden {
+      display: none !important;
+    }
+
+    /* Top Telemetry Bar */
+    #top-hud {
+      display: flex;
+      align-items: stretch;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      max-width: 1320px;
+      margin: 0 auto;
+    }
+
+    .hud-plate {
+      background: var(--panel-bg);
+      border: 1.5px solid var(--panel-border);
+      border-radius: 10px;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55), inset 0 0 14px rgba(255, 122, 24, 0.08);
+      backdrop-filter: blur(6px);
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .stat-block {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 68px;
+    }
+
+    .stat-label {
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      font-weight: 700;
+    }
+
+    .stat-value {
+      font-family: 'SpaceMono', monospace;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.15;
+    }
+
+    .stat-value.orange { color: var(--amber); }
+    .stat-value.cyan { color: var(--cyan); }
+    .stat-value.mint { color: var(--mint); }
+    .stat-value.danger { color: var(--crimson); }
+
+    /* Live Muscle Demand Oscilloscope */
+    #scope-plate {
+      flex: 1 1 280px;
+      max-width: 440px;
+      min-width: 190px;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 4px;
+      padding: 6px 10px;
+    }
+
+    .scope-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .scope-legend {
+      display: flex;
+      gap: 10px;
+      font-size: 11px;
+    }
+
+    .dot-orange { color: var(--orange); }
+    .dot-cyan { color: var(--cyan); }
+
+    #demand-scope {
+      width: 100%;
+      height: 36px;
+      border-radius: 5px;
+      background: rgba(7, 5, 22, 0.9);
+      border: 1px solid rgba(44, 230, 255, 0.25);
+      display: block;
+    }
+
+    /* Gauges plate */
+    #gauges-plate {
+      gap: 10px;
+    }
+
+    .mini-gauge {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      width: 98px;
+    }
+
+    .mini-gauge-top {
+      display: flex;
+      justify-content: space-between;
+      gap: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: var(--text-dim);
+    }
+
+    .mini-bar-track {
+      width: 100%;
+      height: 8px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.1);
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .mini-bar-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 3px;
+      transition: width 0.12s linear, background-color 0.2s;
+    }
+
+    /* Control Buttons */
+    .icon-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .hud-btn {
+      pointer-events: auto;
+      background: rgba(24, 18, 58, 0.92);
+      border: 1.5px solid rgba(44, 230, 255, 0.45);
+      color: var(--text-main);
+      font-family: 'ChakraPetch', sans-serif;
+      font-weight: 700;
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      padding: 8px 11px;
+      min-width: 40px;
+      min-height: 38px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: transform 0.1s, border-color 0.15s, background 0.15s;
+    }
+
+    .hud-btn:hover {
+      border-color: var(--amber);
+      background: rgba(44, 30, 96, 0.96);
+    }
+
+    .hud-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Alert Banner */
+    #alert-banner {
+      align-self: center;
+      margin-top: 4px;
+      padding: 5px 16px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      background: rgba(255, 51, 102, 0.22);
+      border: 1.5px solid var(--crimson);
+      color: #ffdce6;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+      box-shadow: 0 0 16px rgba(255, 51, 102, 0.35);
+      opacity: 0;
+      transform: translateY(-6px);
+      transition: opacity 0.2s, transform 0.2s;
+    }
+
+    #alert-banner.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    #alert-banner.info {
+      background: rgba(44, 230, 255, 0.18);
+      border-color: var(--cyan);
+      color: #dffbff;
+      box-shadow: 0 0 16px rgba(44, 230, 255, 0.3);
+    }
+
+    #alert-banner.spike {
+      background: rgba(255, 122, 24, 0.25);
+      border-color: var(--amber);
+      color: #fff2d6;
+      box-shadow: 0 0 18px rgba(255, 122, 24, 0.45);
+    }
+
+    /* Bottom Shift Progress Strip */
+    #bottom-strip {
+      align-self: center;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: rgba(11, 8, 30, 0.82);
+      border: 1px solid rgba(44, 230, 255, 0.32);
+      border-radius: 999px;
+      padding: 4px 14px;
+      font-size: 12px;
+      letter-spacing: 0.05em;
+    }
+
+    #shift-progress-track {
+      width: 140px;
+      height: 7px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+    }
+
+    #shift-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--orange), var(--amber), var(--cyan));
+      transition: width 0.15s linear;
+    }
+
+    /* Fullscreen Overlays (Title, Pause, Game Over) */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: radial-gradient(circle at center, rgba(16, 11, 44, 0.58) 0%, rgba(7, 4, 20, 0.82) 100%);
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 540px;
+      background: linear-gradient(165deg, rgba(20, 14, 52, 0.94) 0%, rgba(10, 7, 28, 0.96) 100%);
+      border: 2px solid rgba(255, 132, 36, 0.65);
+      border-radius: 16px;
+      padding: 24px 26px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.72), 0 0 32px rgba(255, 122, 24, 0.2);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .title-kicker {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--cyan);
+    }
+
+    .game-title {
+      margin: 0;
+      font-size: clamp(28px, 5vw, 44px);
+      font-weight: 700;
+      line-height: 1.05;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      background: linear-gradient(180deg, #fff5e1 0%, #ffb347 52%, #ff6a00 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 3px 10px rgba(255, 122, 24, 0.45));
+    }
+
+    .subtitle {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.45;
+      color: #d6d2f5;
+    }
+
+    .brief-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      text-align: left;
+    }
+
+    .brief-item {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(44, 230, 255, 0.22);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12px;
+      line-height: 1.35;
+      color: #dcd8f8;
+    }
+
+    .brief-item strong {
+      display: block;
+      color: var(--amber);
+      font-size: 12px;
+      letter-spacing: 0.04em;
+      margin-bottom: 2px;
+    }
+
+    .cta-row {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 4px;
+    }
+
+    .primary-btn {
+      background: linear-gradient(180deg, #ff962e 0%, #ff5e00 100%);
+      border: 2px solid #ffd38a;
+      color: #140824;
+      font-family: 'ChakraPetch', sans-serif;
+      font-weight: 700;
+      font-size: 17px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 12px 30px;
+      min-height: 48px;
+      border-radius: 10px;
+      cursor: pointer;
+      box-shadow: 0 0 22px rgba(255, 122, 24, 0.5);
+      transition: transform 0.12s, box-shadow 0.15s;
+    }
+
+    .primary-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 0 30px rgba(255, 160, 48, 0.72);
+    }
+
+    .primary-btn:active {
+      transform: scale(0.97);
+    }
+
+    .primary-btn:disabled {
+      opacity: 0.55;
+      cursor: wait;
+    }
+
+    .summary-stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .summary-box {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 132, 36, 0.3);
+      border-radius: 10px;
+      padding: 10px 8px;
+    }
+
+    .summary-box .stat-value {
+      font-size: 20px;
+      margin-top: 3px;
+    }
+
+    /* Compact responsive adjustments for narrow editor pane and phone landscape */
+    @media (max-width: 900px) {
+      #top-hud { gap: 6px; }
+      .hud-plate { padding: 5px 8px; gap: 8px; }
+      .stat-block { min-width: 42px; }
+      .stat-value { font-size: 14px; }
+      #gauges-plate { gap: 8px; }
+      .mini-gauge { width: 82px; }
+      .mini-gauge-top { font-size: 9px; letter-spacing: 0.02em; white-space: nowrap; }
+      .hud-btn { white-space: nowrap; padding: 6px 9px; font-size: 11px; min-height: 36px; }
+      #scope-plate { min-width: 140px; }
+      #demand-scope { height: 28px; }
+      .modal-card { padding: 16px 18px; gap: 10px; max-width: 480px; }
+      .brief-grid { gap: 6px; }
+      .brief-item { padding: 6px 8px; font-size: 11px; }
+    }
+
+    @media (max-height: 460px) {
+      #hud-root { padding: 6px 10px; }
+      .hud-plate { padding: 4px 8px; }
+      #demand-scope { height: 24px; }
+      #bottom-strip { padding: 2px 10px; font-size: 11px; }
+      .modal-card { padding: 14px 16px; gap: 8px; max-width: 500px; }
+      .brief-grid { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Live Gameplay HUD -->
+  <div id="hud-root">
+    <div id="top-hud" class="hud-hidden">
+      <div class="hud-plate">
+        <div class="stat-block">
+          <span class="stat-label">Shift</span>
+          <span id="hud-shift" class="stat-value cyan">1</span>
+        </div>
+        <div class="stat-block">
+          <span class="stat-label">Score</span>
+          <span id="hud-score" class="stat-value orange">0</span>
+        </div>
+        <div class="stat-block">
+          <span class="stat-label">Grade</span>
+          <span id="hud-grade" class="stat-value mint">A</span>
+        </div>
+      </div>
+
+      <div id="scope-plate" class="hud-plate">
+        <div class="scope-header">
+          <span id="hud-wave-name">RESTING TONE</span>
+          <span class="scope-legend">
+            <span class="dot-orange">ATP <b id="hud-atp-num">0</b></span>
+            <span class="dot-cyan">REQ <b id="hud-req-num">20</b></span>
+          </span>
+        </div>
+        <canvas id="demand-scope" width="360" height="44"></canvas>
+      </div>
+
+      <div id="gauges-plate" class="hud-plate">
+        <div class="mini-gauge">
+          <div class="mini-gauge-top"><span>INTEGRITY</span><span id="hud-int-val">100%</span></div>
+          <div class="mini-bar-track"><div id="hud-int-bar" class="mini-bar-fill" style="background:#3ef2a8;"></div></div>
+        </div>
+        <div class="mini-gauge">
+          <div class="mini-gauge-top"><span>PRESSURE</span><span id="hud-prs-val">20%</span></div>
+          <div class="mini-bar-track"><div id="hud-prs-bar" class="mini-bar-fill" style="background:#ffbe2e;"></div></div>
+        </div>
+        <div class="mini-gauge">
+          <div class="mini-gauge-top"><span>TEMP</span><span id="hud-tmp-val">25%</span></div>
+          <div class="mini-bar-track"><div id="hud-tmp-bar" class="mini-bar-fill" style="background:#2ce6ff;"></div></div>
+        </div>
+      </div>
+
+      <div class="icon-controls">
+        <button id="btn-mute" class="hud-btn" title="Toggle Audio (M)">SFX ON</button>
+        <button id="btn-pause" class="hud-btn" title="Pause (P)">PAUSE</button>
+      </div>
+    </div>
+
+    <div id="alert-banner" aria-live="polite"></div>
+
+    <div id="bottom-strip" class="hud-hidden">
+      <span id="hud-shift-label">SHIFT 1 PROGRESS</span>
+      <div id="shift-progress-track"><div id="shift-progress-fill"></div></div>
+      <span id="hud-best-label">BEST: 0</span>
+    </div>
+  </div>
+
+  <!-- Title Overlay (over live animated mitochondrion) -->
+  <div id="title-overlay" class="modal-overlay">
+    <div class="modal-card">
+      <div class="title-kicker">Bioenergetic Nanoscale Operations</div>
+      <h1 class="game-title">Proton Turbine Plant</h1>
+      <p class="subtitle">
+        Pump protons across folded cristae membranes to spin molecular ATP-synthase rotors and power escalating muscle spikes.
+      </p>
+      <div class="brief-grid">
+        <div class="brief-item">
+          <strong>1. Fuel the Chain</strong>
+          Feed Glucose &amp; Oxygen to pump H+ protons. Keep fuel balanced to limit sparks.
+        </div>
+        <div class="brief-item">
+          <strong>2. Spin &amp; Burst ATP</strong>
+          Tap Turbines to overdrive output. Trigger Storage Cells during Muscle Spikes.
+        </div>
+        <div class="brief-item">
+          <strong>3. Vent &amp; Cool</strong>
+          Release Steam Valves on pressure spikes and cycle Coolant through hot membranes.
+        </div>
+        <div class="brief-item">
+          <strong>4. Quench Radicals</strong>
+          Deploy Antioxidants or tap crackling Free-Radical Sparks before integrity drops.
+        </div>
+      </div>
+      <div class="cta-row">
+        <button id="btn-start" class="primary-btn" disabled>Initializing...</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause Overlay -->
+  <div id="pause-overlay" class="modal-overlay hud-hidden">
+    <div class="modal-card" style="max-width: 380px;">
+      <div class="title-kicker">Operations Paused</div>
+      <h2 class="game-title" style="font-size: 32px;">Standby</h2>
+      <p class="subtitle">Proton gradient held in stasis.</p>
+      <div class="cta-row">
+        <button id="btn-resume" class="primary-btn">Resume</button>
+        <button id="btn-pause-restart" class="hud-btn" style="padding: 12px 18px; font-size: 14px;">Restart</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div id="gameover-overlay" class="modal-overlay hud-hidden">
+    <div class="modal-card">
+      <div class="title-kicker" style="color: var(--crimson);">Membrane Failure</div>
+      <h2 class="game-title" style="font-size: 36px;">Plant Shutdown</h2>
+      <p id="gameover-reason" class="subtitle">Membrane integrity fell to critical levels.</p>
+      <div class="summary-stats">
+        <div class="summary-box">
+          <span class="stat-label">Final Score</span>
+          <div id="go-score" class="stat-value orange">0</div>
+        </div>
+        <div class="summary-box">
+          <span class="stat-label">Shift Reached</span>
+          <div id="go-shift" class="stat-value cyan">1</div>
+        </div>
+        <div class="summary-box">
+          <span class="stat-label">Efficiency</span>
+          <div id="go-grade" class="stat-value mint">A</div>
+        </div>
+      </div>
+      <div class="stat-label" id="go-best">BEST SCORE: 0</div>
+      <div class="cta-row">
+        <button id="btn-restart" class="primary-btn">Restart Plant</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

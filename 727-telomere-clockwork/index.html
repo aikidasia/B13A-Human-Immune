@@ -1,0 +1,865 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Telomere Clockwork</title>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #061217;
+      --plate-bg: rgba(7, 22, 29, 0.84);
+      --plate-border: rgba(46, 232, 213, 0.32);
+      --plate-amber: rgba(255, 184, 48, 0.42);
+      --teal: #2ee8d5;
+      --teal-dim: #15807a;
+      --amber: #ffb830;
+      --amber-deep: #c47a2c;
+      --crimson: #ff3b6b;
+      --text-main: #e6f7f5;
+      --text-muted: #8fb6b8;
+      --font-ui: 'Chakra Petch', sans-serif;
+      --font-mono: 'Space Mono', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Overlay Root */
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Top HUD Bar */
+    #top-hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      max-width: 1180px;
+      margin: 0 auto;
+      pointer-events: none;
+    }
+
+    .hud-plate {
+      pointer-events: auto;
+      background: var(--plate-bg);
+      border: 1px solid var(--plate-border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(46, 232, 213, 0.14);
+    }
+
+    .hud-decade {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 180px;
+    }
+
+    .hud-decade-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .hud-label {
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--amber);
+      font-weight: 700;
+    }
+
+    .hud-age {
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .hud-progress-track {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+    }
+
+    .hud-progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--teal), var(--amber));
+      transition: width 0.12s linear;
+    }
+
+    .hud-meters {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex: 1;
+      max-width: 480px;
+      justify-content: center;
+    }
+
+    .meter-block {
+      flex: 1;
+      min-width: 130px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .meter-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 6px;
+    }
+
+    .meter-title {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .meter-val {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .meter-bar {
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(2, 10, 14, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      overflow: hidden;
+    }
+
+    .meter-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.12s ease-out;
+    }
+
+    .meter-fill.atp {
+      background: linear-gradient(90deg, #139e95, #2ee8d5);
+      box-shadow: 0 0 10px rgba(46, 232, 213, 0.5);
+    }
+
+    .meter-fill.stability {
+      background: linear-gradient(90deg, #d9822b, #ffb830 60%, #48e59b);
+      box-shadow: 0 0 10px rgba(255, 184, 48, 0.45);
+    }
+
+    .meter-fill.stability.danger {
+      background: linear-gradient(90deg, #b81d46, #ff3b6b);
+      box-shadow: 0 0 12px rgba(255, 59, 107, 0.7);
+    }
+
+    .hud-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .ctrl-btn {
+      pointer-events: auto;
+      min-width: 40px;
+      height: 38px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid var(--plate-border);
+      background: rgba(10, 32, 41, 0.9);
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .ctrl-btn:hover, .ctrl-btn:focus-visible {
+      border-color: var(--amber);
+      background: rgba(20, 52, 64, 0.95);
+      outline: none;
+    }
+
+    .ctrl-btn:active {
+      transform: scale(0.95);
+    }
+
+    .ctrl-btn.active {
+      border-color: var(--amber);
+      color: var(--amber);
+      background: rgba(255, 184, 48, 0.16);
+    }
+
+    /* Alert Toast Banner */
+    #alert-banner {
+      position: fixed;
+      top: 68px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(34, 10, 20, 0.92);
+      border: 1px solid rgba(255, 59, 107, 0.7);
+      color: #ff9ab2;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      box-shadow: 0 4px 18px rgba(255, 59, 107, 0.35);
+      white-space: nowrap;
+      transition: opacity 0.25s ease;
+    }
+
+    /* Bottom Toolbelt */
+    #bottom-hud {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+      pointer-events: none;
+    }
+
+    #toolbelt {
+      pointer-events: auto;
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+      gap: 8px;
+      background: var(--plate-bg);
+      border: 1px solid var(--plate-border);
+      border-radius: 12px;
+      padding: 7px 10px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55);
+      max-width: 100%;
+    }
+
+    .tool-btn {
+      position: relative;
+      overflow: hidden;
+      min-width: 152px;
+      min-height: 52px;
+      padding: 7px 12px;
+      border-radius: 9px;
+      border: 1px solid rgba(46, 232, 213, 0.24);
+      background: rgba(9, 28, 36, 0.92);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 3px;
+      text-align: left;
+      transition: transform 0.1s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .tool-btn:hover {
+      border-color: rgba(255, 184, 48, 0.65);
+    }
+
+    .tool-btn:active {
+      transform: scale(0.97);
+    }
+
+    .tool-btn.selected {
+      border-color: var(--amber);
+      background: linear-gradient(180deg, rgba(255, 184, 48, 0.2), rgba(14, 44, 54, 0.96));
+      box-shadow: 0 0 16px rgba(255, 184, 48, 0.3), inset 0 0 0 1px rgba(255, 184, 48, 0.35);
+    }
+
+    .tool-btn.unavailable {
+      opacity: 0.55;
+    }
+
+    .tool-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      gap: 8px;
+      z-index: 1;
+    }
+
+    .tool-name {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      color: var(--text-main);
+      white-space: nowrap;
+    }
+
+    .tool-key {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--amber);
+    }
+
+    .tool-sub {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      font-size: 11px;
+      color: var(--text-muted);
+      z-index: 1;
+    }
+
+    .tool-cost {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--teal);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .tool-cost.gain {
+      color: #6cf0a8;
+    }
+
+    .tool-cost.amber {
+      color: var(--amber);
+    }
+
+    .tool-cd-bar {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 3px;
+      width: 0%;
+      background: var(--amber);
+      transition: width 0.1s linear;
+    }
+
+    .status-strip {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 12px;
+      color: var(--text-muted);
+      background: rgba(6, 18, 23, 0.72);
+      padding: 3px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(46, 232, 213, 0.16);
+    }
+
+    .status-strip span strong {
+      font-family: var(--font-mono);
+      color: var(--text-main);
+    }
+
+    .dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 4px;
+      vertical-align: middle;
+    }
+
+    /* Fullscreen Modal Overlays (Title, Decade Upgrade, Game Over) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: radial-gradient(circle at center, rgba(6, 20, 26, 0.58) 0%, rgba(4, 12, 16, 0.86) 100%);
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 560px;
+      background: rgba(7, 23, 30, 0.94);
+      border: 1px solid var(--plate-amber);
+      border-radius: 16px;
+      padding: 24px 26px;
+      text-align: center;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.7), 0 0 36px rgba(46, 232, 213, 0.14);
+      backdrop-filter: blur(10px);
+    }
+
+    .modal-card.wide {
+      max-width: 720px;
+    }
+
+    .modal-eyebrow {
+      font-size: 12px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--teal);
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .modal-title {
+      margin: 0 0 10px 0;
+      font-size: clamp(28px, 4.5vw, 44px);
+      line-height: 1.05;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      background: linear-gradient(135deg, #2ee8d5 0%, #f5f9f8 48%, #ffb830 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-shadow: 0 2px 14px rgba(46, 232, 213, 0.18);
+    }
+
+    .modal-subtitle {
+      margin: 0 0 18px 0;
+      font-size: 15px;
+      line-height: 1.45;
+      color: #c2e0e0;
+    }
+
+    .controls-hint {
+      margin: 0 0 22px 0;
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: rgba(46, 232, 213, 0.08);
+      border: 1px solid rgba(46, 232, 213, 0.22);
+      font-size: 13px;
+      color: #b4e8e4;
+    }
+
+    .primary-btn {
+      min-height: 48px;
+      padding: 12px 28px;
+      border-radius: 10px;
+      border: 1px solid var(--amber);
+      background: linear-gradient(135deg, #167a78 0%, #1ba79e 50%, #c98624 100%);
+      color: #ffffff;
+      font-family: var(--font-ui);
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 6px 22px rgba(46, 232, 213, 0.28);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .primary-btn:hover, .primary-btn:focus-visible {
+      filter: brightness(1.12);
+      transform: translateY(-1px);
+      outline: none;
+    }
+
+    .primary-btn:active {
+      transform: scale(0.97);
+    }
+
+    .primary-btn:disabled {
+      opacity: 0.5;
+      cursor: wait;
+    }
+
+    /* Upgrade Cards Grid */
+    .upgrade-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    .upgrade-card {
+      background: rgba(10, 32, 41, 0.92);
+      border: 1px solid rgba(46, 232, 213, 0.3);
+      border-radius: 12px;
+      padding: 14px 12px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .upgrade-card:hover, .upgrade-card:focus-visible {
+      border-color: var(--amber);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 22px rgba(255, 184, 48, 0.22);
+      outline: none;
+    }
+
+    .upgrade-tag {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--amber);
+      font-weight: 700;
+    }
+
+    .upgrade-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin: 0;
+    }
+
+    .upgrade-desc {
+      font-size: 13px;
+      line-height: 1.38;
+      color: #a9d0d2;
+      margin: 0;
+    }
+
+    .upgrade-cta {
+      margin-top: 4px;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--teal);
+    }
+
+    /* Summary Stats */
+    .summary-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 16px 0 22px 0;
+    }
+
+    .stat-box {
+      background: rgba(11, 33, 42, 0.85);
+      border: 1px solid rgba(46, 232, 213, 0.25);
+      border-radius: 10px;
+      padding: 10px 8px;
+    }
+
+    .stat-box-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+    }
+
+    .stat-box-val {
+      font-family: var(--font-mono);
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--amber);
+      margin-top: 2px;
+    }
+
+    /* Responsive adjustments for compact / mobile landscape viewports */
+    @media (max-width: 900px) {
+      #ui-root {
+        padding: 8px 10px;
+      }
+      .hud-plate {
+        padding: 6px 9px;
+      }
+      .hud-decade {
+        min-width: 140px;
+      }
+      .hud-age {
+        font-size: 14px;
+      }
+      .meter-block {
+        min-width: 105px;
+      }
+      .tool-btn {
+        min-width: 108px;
+        min-height: 46px;
+        padding: 6px 9px;
+      }
+      .tool-name {
+        font-size: 12px;
+      }
+      .status-strip {
+        display: none;
+      }
+    }
+
+    @media (max-height: 460px) {
+      #ui-root {
+        padding: 6px 10px;
+      }
+      .hud-plate {
+        padding: 5px 8px;
+      }
+      .tool-btn {
+        min-height: 44px;
+        padding: 4px 8px;
+      }
+      .tool-sub {
+        font-size: 10px;
+      }
+      .modal-card {
+        padding: 14px 18px;
+        max-height: 92dvh;
+        overflow-y: auto;
+      }
+      .modal-title {
+        font-size: 26px;
+      }
+      .modal-subtitle, .controls-hint {
+        margin-bottom: 10px;
+        font-size: 13px;
+      }
+      .upgrade-grid {
+        gap: 8px;
+        margin-top: 10px;
+      }
+      .upgrade-card {
+        padding: 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-root">
+    <!-- Top HUD -->
+    <div id="top-hud" class="hidden">
+      <div class="hud-plate hud-decade">
+        <div class="hud-decade-row">
+          <span class="hud-label" id="hud-decade-label">DECADE 1</span>
+          <span class="hud-age" id="hud-age-val">AGE 20y</span>
+        </div>
+        <div class="hud-progress-track">
+          <div class="hud-progress-fill" id="hud-decade-bar"></div>
+        </div>
+      </div>
+
+      <div class="hud-plate hud-meters">
+        <div class="meter-block">
+          <div class="meter-header">
+            <span class="meter-title">Repair Energy</span>
+            <span class="meter-val" id="hud-atp-val">60 / 100</span>
+          </div>
+          <div class="meter-bar">
+            <div class="meter-fill atp" id="hud-atp-bar" style="width: 60%"></div>
+          </div>
+        </div>
+
+        <div class="meter-block">
+          <div class="meter-header">
+            <span class="meter-title">Tissue Stability</span>
+            <span class="meter-val" id="hud-stab-val">100%</span>
+          </div>
+          <div class="meter-bar">
+            <div class="meter-fill stability" id="hud-stab-bar" style="width: 100%"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-plate hud-controls">
+        <button class="ctrl-btn" id="btn-speed" title="Toggle Speed (F)">1x</button>
+        <button class="ctrl-btn" id="btn-pause" title="Pause (Space)">II</button>
+        <button class="ctrl-btn" id="btn-mute" title="Mute Audio (M)">SFX</button>
+      </div>
+    </div>
+
+    <!-- Alert Toast -->
+    <div id="alert-banner" class="hidden">ROGUE NODE MUTATION DETECTED</div>
+
+    <!-- Bottom Toolbelt -->
+    <div id="bottom-hud" class="hidden">
+      <div class="status-strip" id="status-strip">
+        <span><i class="dot" style="background:#2ee8d5"></i>Healthy: <strong id="cnt-healthy">37</strong></span>
+        <span><i class="dot" style="background:#c47a2c"></i>Senescent: <strong id="cnt-senescent">0</strong></span>
+        <span><i class="dot" style="background:#ff3b6b"></i>Rogue: <strong id="cnt-rogue">0</strong></span>
+        <span><i class="dot" style="background:#ffb830"></i>Probes: <strong id="cnt-probes">0</strong></span>
+      </div>
+
+      <div id="toolbelt">
+        <button class="tool-btn selected" data-tool="repair">
+          <div class="tool-top">
+            <span class="tool-name">Telomere Repair</span>
+            <span class="tool-key">1</span>
+          </div>
+          <div class="tool-sub">
+            <span>Restore caps</span>
+            <span class="tool-cost" id="cost-repair">10 ATP</span>
+          </div>
+        </button>
+
+        <button class="tool-btn" data-tool="autophagy">
+          <div class="tool-top">
+            <span class="tool-name">Autophagy</span>
+            <span class="tool-key">2</span>
+          </div>
+          <div class="tool-sub">
+            <span>Recycle frayed</span>
+            <span class="tool-cost gain" id="cost-autophagy">+18 ATP</span>
+          </div>
+        </button>
+
+        <button class="tool-btn" data-tool="senolytic">
+          <div class="tool-top">
+            <span class="tool-name">Senolytic Pulse</span>
+            <span class="tool-key">3</span>
+          </div>
+          <div class="tool-sub">
+            <span>Purge zombies</span>
+            <span class="tool-cost amber" id="cost-senolytic">22 ATP</span>
+          </div>
+        </button>
+
+        <button class="tool-btn" data-tool="burst">
+          <div class="tool-top">
+            <span class="tool-name">Stasis Burst</span>
+            <span class="tool-key">4</span>
+          </div>
+          <div class="tool-sub">
+            <span>Isolate rogues</span>
+            <span class="tool-cost amber" id="cost-burst">READY</span>
+          </div>
+          <div class="tool-cd-bar" id="cd-burst"></div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div id="title-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-eyebrow">Longevity Systems Simulation</div>
+      <h1 class="modal-title">TELOMERE CLOCKWORK</h1>
+      <p class="modal-subtitle">
+        Preserve cellular youth across decades. Repair fraying telomere caps, recycle damaged tissue via autophagy, and purge inflammatory senescent cells before rogue mutations cascade.
+      </p>
+      <div class="controls-hint" id="controls-hint">
+        Select tools with 1–4 and click or drag across cells to treat tissue.
+      </div>
+      <button id="btn-start" class="primary-btn" disabled>Loading Lab...</button>
+    </div>
+  </div>
+
+  <!-- Between-Decade Micro-Probe Lab Modal -->
+  <div id="upgrade-modal" class="modal-backdrop hidden">
+    <div class="modal-card wide">
+      <div class="modal-eyebrow" id="upgrade-eyebrow">Decade Complete</div>
+      <h2 class="modal-title" style="font-size: 30px;" id="upgrade-heading">MICRO-PROBE DEPLOYMENT</h2>
+      <p class="modal-subtitle" id="upgrade-sub">
+        Tissue stabilized through another decade. Deploy an automated clockwork micro-probe or calibrate cellular systems before the next division cycle.
+      </p>
+      <div class="upgrade-grid" id="upgrade-grid"></div>
+    </div>
+  </div>
+
+  <!-- Game Over / Healthspan Summary Modal -->
+  <div id="gameover-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-eyebrow">Tissue Destabilized</div>
+      <h2 class="modal-title" style="font-size: 34px;">HEALTHSPAN SUMMARY</h2>
+      <p class="modal-subtitle" id="gameover-reason">
+        Inflammatory cascades overwhelmed cellular renewal.
+      </p>
+      <div class="summary-stats">
+        <div class="stat-box">
+          <div class="stat-box-label">Healthspan</div>
+          <div class="stat-box-val" id="sum-age">20y</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-box-label">Decades</div>
+          <div class="stat-box-val" id="sum-decades">1</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-box-label">Purged</div>
+          <div class="stat-box-val" id="sum-purged">0</div>
+        </div>
+      </div>
+      <button id="btn-restart" class="primary-btn">Restart Simulation</button>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

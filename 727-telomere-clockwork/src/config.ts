@@ -1,0 +1,62 @@
+export const CONFIG = {
+  /** Hex grid radius 3 -> 37 cells (1 + 6 + 12 + 18) */
+  HEX_RADIUS: 3,
+
+  /** Simulation pacing */
+  DECADE_DURATION_SEC: 22,
+  START_AGE: 20,
+  YEARS_PER_DECADE: 10,
+
+  /** Division clockwork cadence */
+  BASE_DIVISION_INTERVAL: 5.5,
+  MIN_DIVISION_INTERVAL: 3.1,
+  BASE_TELOMERE_LOSS_PER_DIVISION: 14,
+
+  /** Resources */
+  START_ENERGY: 65,
+  BASE_MAX_ENERGY: 100,
+  BASE_ENERGY_REGEN_PER_HEALTHY: 0.16,
+  PASSIVE_ENERGY_REGEN: 1.8,
+
+  START_STABILITY: 100,
+  STABILITY_RECOVERY_MAX: 1.1,
+  STABILITY_DRAIN_PER_SENESCENT: 0.55,
+  STABILITY_DRAIN_PER_ROGUE: 1.85,
+
+  /** Tool costs & effects */
+  REPAIR_COST: 10,
+  REPAIR_TELOMERE_AMOUNT: 46,
+  REPAIR_INFLAMMATION_REDUCE: 30,
+
+  AUTOPHAGY_GAIN: 18,
+  AUTOPHAGY_TELOMERE_THRESHOLD: 72,
+  AUTOPHAGY_COOLDOWN: 4.5,
+
+  SENOLYTIC_COST: 22,
+  SENOLYTIC_HEALTHY_STABILITY_PENALTY: 2.5,
+
+  BURST_COOLDOWN: 15,
+  BURST_STASIS_DURATION: 6.5,
+  BURST_BONUS_ENERGY: 15,
+
+  /** Senescence & Rogue escalation */
+  INFLAMMATION_LEAK_RATE: 7.5,
+  INFLAMMATION_DECAY_RATE: 3.2,
+  ROGUE_SPREAD_BASE_INTERVAL: 4.8,
+  ROGUE_MIN_SPREAD_INTERVAL: 2.3,
+
+  /** Micro-Probes */
+  MAX_PROBES: 5,
+  PROBE_BASE_FIRE_INTERVAL: 2.8,
+
+  /** Palette */
+  COLORS: {
+    teal: 0x2ee8d5,
+    tealDim: 0x125a63,
+    amber: 0xffb830,
+    amberDim: 0xc47a2c,
+    crimson: 0xff3b6b,
+    stasis: 0x62f2ff,
+    bgDark: 0x061217,
+  },
+} as const;

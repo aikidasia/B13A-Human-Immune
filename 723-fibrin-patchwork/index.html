@@ -1,0 +1,694 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Fibrin Patchwork</title>
+  <style>
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --crimson-deep: #24070d;
+      --crimson-panel: rgba(34, 8, 15, 0.88);
+      --crimson-border: rgba(245, 190, 92, 0.42);
+      --gold: #f7c95c;
+      --gold-bright: #ffe598;
+      --ruby: #ff4757;
+      --teal: #4ef2d2;
+      --cream: #fff5e4;
+      --muted: #d7b7a6;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #1b050a;
+      color: var(--cream);
+      font-family: 'VarelaRound', system-ui, sans-serif;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* HUD Layer */
+    #hud-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    #hud-layer.visible {
+      display: flex;
+    }
+
+    .hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding-left: 44px; /* Keep clear of top-left host menu on phones */
+    }
+
+    .hud-vitals {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .stat-pill {
+      background: var(--crimson-panel);
+      border: 1px solid var(--crimson-border);
+      border-radius: 12px;
+      padding: 6px 11px;
+      min-width: 128px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(4px);
+    }
+
+    .stat-pill.danger {
+      border-color: #ff4b5c;
+      box-shadow: 0 0 18px rgba(255, 55, 75, 0.6);
+      animation: dangerPulse 0.55s ease-in-out infinite alternate;
+    }
+
+    @keyframes dangerPulse {
+      from { background: rgba(58, 10, 18, 0.92); }
+      to { background: rgba(128, 16, 28, 0.96); }
+    }
+
+    .stat-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .stat-value {
+      color: var(--cream);
+      font-size: 13px;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(12, 2, 5, 0.78);
+      overflow: hidden;
+      border: 1px solid rgba(255, 224, 170, 0.16);
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 999px;
+      transition: width 0.12s linear;
+    }
+
+    .bar-blood {
+      background: linear-gradient(90deg, #b6182c, #ff4b63);
+    }
+
+    .bar-pressure {
+      background: linear-gradient(90deg, #e79d32, #ff3e4e);
+    }
+
+    .bar-energy {
+      background: linear-gradient(90deg, #d79221, #ffe17d);
+    }
+
+    .hud-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .shift-badge {
+      background: var(--crimson-panel);
+      border: 1px solid var(--crimson-border);
+      border-radius: 12px;
+      padding: 6px 12px;
+      text-align: right;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+    }
+
+    .shift-title {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 12px;
+      color: var(--gold);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .shift-score {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 16px;
+      color: var(--cream);
+      line-height: 1.15;
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      min-width: 44px;
+      min-height: 44px;
+      border-radius: 12px;
+      border: 1px solid var(--crimson-border);
+      background: var(--crimson-panel);
+      color: var(--gold-bright);
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 16px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 10px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+      transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .icon-btn:hover, .icon-btn:focus-visible {
+      border-color: var(--gold-bright);
+      background: rgba(68, 16, 26, 0.95);
+      outline: none;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Alert Banner (Adrenaline / Pressure / Shift Clear) */
+    #alert-banner {
+      width: fit-content;
+      max-width: 90vw;
+      margin: 6px auto 0;
+      padding: 5px 18px;
+      border-radius: 999px;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 13px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      background: rgba(110, 14, 28, 0.92);
+      border: 1px solid var(--gold);
+      color: var(--gold-bright);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
+      opacity: 0;
+      transform: translateY(-6px);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      text-align: center;
+    }
+
+    #alert-banner.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    #alert-banner.teal {
+      background: rgba(12, 56, 58, 0.94);
+      border-color: var(--teal);
+      color: #c8fff4;
+    }
+
+    #alert-banner.danger {
+      background: rgba(145, 16, 30, 0.95);
+      border-color: #ff6b78;
+      color: #fff0f2;
+    }
+
+    /* Bottom Toolbar & Hint */
+    .hud-bottom {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .tool-dock {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--crimson-panel);
+      border: 1px solid var(--crimson-border);
+      border-radius: 14px;
+      padding: 6px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+    }
+
+    .tool-btn {
+      min-height: 44px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 224, 170, 0.2);
+      background: rgba(54, 14, 22, 0.72);
+      color: var(--muted);
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 14px;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: all 0.14s ease;
+    }
+
+    .tool-btn .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .tool-btn.weave .dot {
+      background: var(--gold);
+      box-shadow: 0 0 8px var(--gold);
+    }
+
+    .tool-btn.plasmin .dot {
+      background: var(--teal);
+      box-shadow: 0 0 8px var(--teal);
+    }
+
+    .tool-btn.active.weave {
+      background: linear-gradient(135deg, rgba(168, 102, 18, 0.92), rgba(118, 52, 14, 0.95));
+      border-color: var(--gold-bright);
+      color: #fff8e2;
+      box-shadow: 0 0 14px rgba(247, 201, 92, 0.45);
+    }
+
+    .tool-btn.active.plasmin {
+      background: linear-gradient(135deg, rgba(16, 118, 108, 0.94), rgba(12, 68, 74, 0.96));
+      border-color: var(--teal);
+      color: #e4fff9;
+      box-shadow: 0 0 14px rgba(78, 242, 210, 0.45);
+    }
+
+    .tool-btn.ready-pulse {
+      border-color: var(--teal);
+      color: #c8fff4;
+      animation: plasminReady 0.75s ease-in-out infinite alternate;
+    }
+
+    @keyframes plasminReady {
+      from { box-shadow: 0 0 6px rgba(78, 242, 210, 0.35); }
+      to { box-shadow: 0 0 18px rgba(78, 242, 210, 0.85); }
+    }
+
+    .hint-strip {
+      background: var(--crimson-panel);
+      border: 1px solid rgba(245, 190, 92, 0.32);
+      border-radius: 12px;
+      padding: 8px 14px;
+      font-size: 13px;
+      color: var(--cream);
+      max-width: 520px;
+      line-height: 1.3;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Fullscreen Modal Overlays (Title, Help, Game Over) */
+    .overlay-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: radial-gradient(circle at center, rgba(44, 8, 16, 0.48), rgba(16, 2, 6, 0.82));
+      transition: opacity 0.25s ease;
+    }
+
+    .overlay-backdrop.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .card {
+      width: min(560px, 94vw);
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, rgba(48, 10, 19, 0.95), rgba(26, 5, 11, 0.97));
+      border: 1.5px solid rgba(247, 201, 92, 0.55);
+      border-radius: 20px;
+      padding: 24px 26px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 232, 168, 0.25);
+      text-align: center;
+    }
+
+    .eyebrow {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 12px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 6px;
+    }
+
+    .game-title {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: clamp(32px, 5vw, 48px);
+      line-height: 1.05;
+      margin: 0 0 8px;
+      color: var(--cream);
+      text-shadow: 0 3px 16px rgba(247, 201, 92, 0.38);
+    }
+
+    .subtitle {
+      margin: 0 0 16px;
+      font-size: 15px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .guide-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 14px 0 18px;
+      text-align: left;
+    }
+
+    .guide-step {
+      background: rgba(18, 4, 8, 0.62);
+      border: 1px solid rgba(247, 201, 92, 0.24);
+      border-radius: 12px;
+      padding: 10px 11px;
+    }
+
+    .guide-step h4 {
+      margin: 0 0 4px;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 13px;
+      color: var(--gold-bright);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .guide-step p {
+      margin: 0;
+      font-size: 12.5px;
+      line-height: 1.35;
+      color: var(--cream);
+    }
+
+    .cta-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+
+    .primary-btn {
+      pointer-events: auto;
+      min-height: 48px;
+      padding: 12px 28px;
+      border-radius: 14px;
+      border: 1.5px solid var(--gold-bright);
+      background: linear-gradient(135deg, #d87a1c, #a42432);
+      color: #fff9eb;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 18px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(186, 48, 46, 0.45);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .primary-btn:hover, .primary-btn:focus-visible {
+      filter: brightness(1.12);
+      outline: none;
+    }
+
+    .primary-btn:active {
+      transform: scale(0.97);
+    }
+
+    .secondary-btn {
+      pointer-events: auto;
+      min-height: 46px;
+      padding: 10px 18px;
+      border-radius: 12px;
+      border: 1px solid var(--crimson-border);
+      background: rgba(44, 12, 20, 0.85);
+      color: var(--cream);
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 14px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    .record-line {
+      margin-top: 12px;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 13px;
+      color: var(--gold);
+      letter-spacing: 0.05em;
+    }
+
+    .stats-summary {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 14px 0 18px;
+    }
+
+    .summary-box {
+      background: rgba(18, 4, 8, 0.65);
+      border: 1px solid rgba(247, 201, 92, 0.25);
+      border-radius: 12px;
+      padding: 10px 8px;
+    }
+
+    .summary-label {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .summary-num {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 22px;
+      color: var(--gold-bright);
+      margin-top: 2px;
+    }
+
+    /* Compact phone landscape adjustments */
+    @media (max-height: 460px), (max-width: 760px) {
+      .stat-pill {
+        min-width: 102px;
+        padding: 4px 8px;
+      }
+      .stat-header { font-size: 10px; }
+      .stat-value { font-size: 12px; }
+      .shift-badge { padding: 4px 9px; }
+      .shift-score { font-size: 14px; }
+      #alert-banner { margin-top: 2px; padding: 3px 12px; font-size: 11px; }
+      .hint-strip { font-size: 12px; padding: 6px 10px; max-width: 340px; }
+      .card { padding: 14px 18px; }
+      .guide-grid { gap: 7px; margin: 10px 0 12px; }
+      .guide-step { padding: 7px 8px; }
+      .guide-step p { font-size: 11.5px; }
+    }
+
+    @media (max-width: 560px) {
+      .guide-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Live Gameplay HUD -->
+  <div id="hud-layer">
+    <div>
+      <div class="hud-top">
+        <div class="hud-vitals">
+          <div class="stat-pill" id="pill-blood">
+            <div class="stat-header"><span>Blood Vol</span><span class="stat-value" id="val-blood">100%</span></div>
+            <div class="bar-track"><div class="bar-fill bar-blood" id="bar-blood"></div></div>
+          </div>
+          <div class="stat-pill" id="pill-pressure">
+            <div class="stat-header"><span>Pressure</span><span class="stat-value" id="val-pressure">24%</span></div>
+            <div class="bar-track"><div class="bar-fill bar-pressure" id="bar-pressure"></div></div>
+          </div>
+          <div class="stat-pill" id="pill-energy">
+            <div class="stat-header"><span>ATP Energy</span><span class="stat-value" id="val-energy">100</span></div>
+            <div class="bar-track"><div class="bar-fill bar-energy" id="bar-energy"></div></div>
+          </div>
+        </div>
+
+        <div class="hud-right">
+          <div class="shift-badge">
+            <div class="shift-title" id="val-shift">SHIFT 1 • 0/2</div>
+            <div class="shift-score" id="val-score">0 PTS</div>
+          </div>
+          <button class="icon-btn" id="btn-help" title="How to Play (H)" aria-label="How to Play">?</button>
+          <button class="icon-btn" id="btn-mute" title="Toggle Audio (M)" aria-label="Toggle Audio">♪</button>
+        </div>
+      </div>
+      <div id="alert-banner">ADRENALINE SURGE</div>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="tool-dock">
+        <button class="tool-btn weave active" id="btn-tool-weave">
+          <span class="dot"></span>
+          <span id="lbl-tool-weave">WEAVE [1]</span>
+        </button>
+        <button class="tool-btn plasmin" id="btn-tool-plasmin">
+          <span class="dot"></span>
+          <span id="lbl-tool-plasmin">PLASMIN [E]</span>
+        </button>
+      </div>
+      <div class="hint-strip" id="hud-hint">
+        Click breach edges to anchor Platelets, then drag between them to weave glowing Fibrin trusses.
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Screen Overlay -->
+  <div class="overlay-backdrop" id="title-overlay">
+    <div class="card">
+      <div class="eyebrow">Vascular Repair Unit • Hemostasis</div>
+      <h1 class="game-title">FIBRIN PATCHWORK</h1>
+      <p class="subtitle">
+        A torn capillary is leaking red blood cells under pulsing pressure. Anchor sticky platelets, weave triangulated fibrin trusses, and dissolve healed clots cleanly with plasmin.
+      </p>
+
+      <div class="guide-grid">
+        <div class="guide-step">
+          <h4>1. Anchor &amp; Weave</h4>
+          <p id="copy-step-1">Click breach walls to anchor Platelets, then drag between them to weave Fibrin ropes. Triangles lock into reinforced trusses!</p>
+        </div>
+        <div class="guide-step">
+          <h4>2. Stop Clots &amp; WBCs</h4>
+          <p id="copy-step-2">Click drifting Rogue Clots before they jam downstream and spike pressure. Click meddling White Blood Cells to shoo them off your mesh.</p>
+        </div>
+        <div class="guide-step">
+          <h4>3. Plasmin Cleanup</h4>
+          <p id="copy-step-3">Once tissue regenerates under a sealed breach, apply PLASMIN (E or Right-Click) to dissolve the patch for bonus energy and score.</p>
+        </div>
+      </div>
+
+      <div class="cta-row">
+        <button class="primary-btn" id="btn-start">Begin Shift</button>
+      </div>
+      <div class="record-line" id="title-record">BEST SCORE: 0 • BEST SHIFT: 1</div>
+    </div>
+  </div>
+
+  <!-- Help / Pause Overlay -->
+  <div class="overlay-backdrop hidden" id="help-overlay">
+    <div class="card">
+      <div class="eyebrow">Field Manual • Paused</div>
+      <h2 class="game-title" style="font-size: 30px;">REPAIR PROTOCOL</h2>
+      <div class="guide-grid">
+        <div class="guide-step">
+          <h4>Platelets &amp; Trusses</h4>
+          <p>Place sticky Platelets along glowing breach rims (12 ATP). Drag from one Platelet to another—or straight to another rim spot—to weave Fibrin (8 ATP). Form triangles for +45% strength.</p>
+        </div>
+        <div class="guide-step">
+          <h4>Pressure &amp; Hazards</h4>
+          <p>Snapped strands spawn Rogue Clots that jam the right-hand exit and spike pressure. Tap/Click clots to shatter them and tap/click patrolling WBCs to shoo them away.</p>
+        </div>
+        <div class="guide-step">
+          <h4>Plasmin Dissolution</h4>
+          <p>Sealed breaches regenerate new pink endothelial cells automatically. When healed, use PLASMIN (E / Right-Click) to clear old scaffolding for +32 ATP &amp; bonus points.</p>
+        </div>
+      </div>
+      <div class="cta-row">
+        <button class="primary-btn" id="btn-resume">Resume Shift</button>
+        <button class="secondary-btn" id="btn-restart-pause">Restart</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div class="overlay-backdrop hidden" id="gameover-overlay">
+    <div class="card">
+      <div class="eyebrow" id="gameover-eyebrow">Vascular Emergency</div>
+      <h2 class="game-title" style="font-size: 34px;" id="gameover-title">VESSEL FAILURE</h2>
+      <p class="subtitle" id="gameover-reason">Blood volume fell to critical levels.</p>
+
+      <div class="stats-summary">
+        <div class="summary-box">
+          <div class="summary-label">Final Score</div>
+          <div class="summary-num" id="over-score">0</div>
+        </div>
+        <div class="summary-box">
+          <div class="summary-label">Shifts Cleared</div>
+          <div class="summary-num" id="over-shifts">0</div>
+        </div>
+        <div class="summary-box">
+          <div class="summary-label">Breaches Healed</div>
+          <div class="summary-num" id="over-healed">0</div>
+        </div>
+      </div>
+
+      <div class="record-line" id="over-record" style="margin-bottom: 14px;">BEST SCORE: 0</div>
+
+      <div class="cta-row">
+        <button class="primary-btn" id="btn-play-again">Play Again</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

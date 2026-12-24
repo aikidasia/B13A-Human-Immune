@@ -1,0 +1,767 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Hepatic Blueprint</title>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #120c16;
+      --panel-bg: rgba(24, 15, 29, 0.88);
+      --panel-border: rgba(235, 107, 151, 0.28);
+      --text-main: #f7edf2;
+      --text-dim: #bfa8b6;
+      --coral: #f24c58;
+      --rose: #eb6b97;
+      --amber: #f5b83d;
+      --scar: #8b7096;
+      --crimson: #ff1e42;
+      --healthy-green: #4ee0a8;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Top HUD Bar */
+    #hud-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      width: 100%;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-pill {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+    }
+
+    .hud-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-dim);
+      line-height: 1.1;
+    }
+
+    .hud-val {
+      font-family: 'Space Mono', monospace;
+      font-weight: 700;
+      font-size: 16px;
+      line-height: 1.1;
+    }
+
+    .val-tokens { color: #ff7a7a; }
+    .val-regen { color: var(--rose); }
+    .val-scar { color: #c7a6d6; }
+    .val-necrosis { color: var(--crimson); }
+
+    .meter-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 112px;
+    }
+
+    .meter-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .meter-bar {
+      position: relative;
+      width: 100%;
+      height: 7px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .meter-fill {
+      height: 100%;
+      border-radius: 99px;
+      transition: width 0.25s ease;
+    }
+
+    .meter-fill.regen {
+      background: linear-gradient(90deg, #eb6b97, #ff99ba);
+    }
+
+    .meter-fill.cycle {
+      background: linear-gradient(90deg, #f24c58, #f5b83d);
+      transition: width 0.08s linear;
+    }
+
+    .meter-target {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: #ffffff;
+      box-shadow: 0 0 6px #fff;
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      color: var(--text-main);
+      border-radius: 10px;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 6px 12px;
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    }
+
+    .icon-btn:hover {
+      border-color: rgba(255, 160, 190, 0.7);
+      background: rgba(45, 24, 52, 0.94);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    .icon-btn.pulse-btn {
+      border-color: rgba(245, 184, 61, 0.55);
+      color: #ffe39c;
+    }
+
+    #hud-header {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+    }
+
+    /* Alert Toast Banner (flows cleanly below #hud-top, never overlaps buttons) */
+    #hud-alert {
+      padding: 4px 14px;
+      border-radius: 99px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      background: rgba(255, 30, 66, 0.28);
+      border: 1px solid rgba(255, 30, 66, 0.8);
+      color: #ffccd5;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      white-space: nowrap;
+      max-width: 92vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      pointer-events: none;
+    }
+
+    #hud-alert.visible {
+      opacity: 1;
+    }
+
+    #hud-alert.good {
+      background: rgba(78, 224, 168, 0.18);
+      border-color: rgba(78, 224, 168, 0.75);
+      color: #c8ffea;
+    }
+
+    /* Bottom Tool Dock */
+    #hud-bottom {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+    }
+
+    #tool-hint {
+      background: rgba(18, 11, 22, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 99px;
+      padding: 4px 14px;
+      font-size: 13px;
+      color: #eadbe4;
+      text-align: center;
+      max-width: 94vw;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+    }
+
+    #tool-dock {
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .tool-btn {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      border: 2px solid rgba(255, 255, 255, 0.16);
+      border-radius: 12px;
+      padding: 8px 14px;
+      min-height: 52px;
+      min-width: 148px;
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.48);
+    }
+
+    .tool-btn:active {
+      transform: scale(0.96);
+    }
+
+    .tool-btn.active[data-tool="vessel"] {
+      border-color: var(--coral);
+      background: rgba(66, 20, 32, 0.92);
+      box-shadow: 0 0 18px rgba(242, 76, 88, 0.42);
+    }
+
+    .tool-btn.active[data-tool="nutrient"] {
+      border-color: var(--amber);
+      background: rgba(62, 44, 16, 0.92);
+      box-shadow: 0 0 18px rgba(245, 184, 61, 0.38);
+    }
+
+    .tool-btn.active[data-tool="hepatocyte"] {
+      border-color: var(--rose);
+      background: rgba(62, 22, 44, 0.92);
+      box-shadow: 0 0 18px rgba(235, 107, 151, 0.42);
+    }
+
+    .tool-btn.cant-afford {
+      opacity: 0.58;
+    }
+
+    .tool-swatch {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Space Mono', monospace;
+      font-size: 13px;
+      font-weight: 700;
+      color: #160c18;
+    }
+
+    .swatch-vessel { background: linear-gradient(135deg, #ff7a70, #f24c58); }
+    .swatch-nutrient { background: linear-gradient(135deg, #ffe082, #f5b83d); }
+    .swatch-hepatocyte { background: linear-gradient(135deg, #ff9eb8, #eb6b97); }
+
+    .tool-meta {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      text-align: left;
+      gap: 2px;
+    }
+
+    .tool-name {
+      font-weight: 700;
+      font-size: 14px;
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+
+    .tool-cost {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      color: var(--text-dim);
+      line-height: 1.1;
+    }
+
+    /* Fullscreen Overlays (Title, Victory, GameOver) */
+    .overlay-backdrop {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at 50% 45%, rgba(28, 14, 34, 0.72), rgba(12, 7, 16, 0.9));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 25;
+      pointer-events: auto;
+    }
+
+    .overlay-card {
+      background: rgba(24, 14, 30, 0.94);
+      border: 1.5px solid rgba(235, 107, 151, 0.45);
+      border-radius: 18px;
+      padding: 26px 28px;
+      max-width: 520px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 20px 55px rgba(0, 0, 0, 0.72), 0 0 36px rgba(242, 76, 88, 0.14);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .overlay-kicker {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--amber);
+    }
+
+    .overlay-title {
+      margin: 0;
+      font-size: clamp(28px, 5vw, 44px);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      line-height: 1.05;
+      color: #fff2f6;
+      text-shadow: 0 2px 16px rgba(235, 107, 151, 0.45);
+    }
+
+    .overlay-desc {
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.45;
+      color: #dac8d2;
+    }
+
+    .legend-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 2px 0;
+    }
+
+    .legend-item {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 8px 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      color: #e6d5df;
+    }
+
+    .legend-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+    }
+
+    .sector-pills {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .sector-pill {
+      pointer-events: auto;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #e3d0dc;
+      border-radius: 99px;
+      padding: 6px 12px;
+      min-height: 36px;
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .sector-pill.selected {
+      background: rgba(235, 107, 151, 0.25);
+      border-color: var(--rose);
+      color: #fff;
+    }
+
+    .primary-cta {
+      pointer-events: auto;
+      background: linear-gradient(135deg, #f24c58, #eb6b97);
+      border: none;
+      border-radius: 12px;
+      padding: 13px 26px;
+      min-height: 48px;
+      color: #fff;
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: 17px;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      box-shadow: 0 8px 22px rgba(242, 76, 88, 0.42);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .primary-cta:hover {
+      filter: brightness(1.08);
+    }
+
+    .primary-cta:active {
+      transform: scale(0.97);
+    }
+
+    .secondary-cta {
+      pointer-events: auto;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      border-radius: 12px;
+      padding: 11px 20px;
+      min-height: 44px;
+      color: #f3e6ee;
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: 15px;
+      cursor: pointer;
+    }
+
+    .modal-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .stat-box {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 10px 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* Compact Landscape Phone / Editor Pane Adjustments */
+    @media (max-height: 500px), (max-width: 720px) {
+      #ui-layer {
+        padding: 6px 8px;
+      }
+      #hud-header {
+        gap: 3px;
+      }
+      #hud-top {
+        gap: 5px;
+      }
+      .hud-group {
+        gap: 5px;
+      }
+      .hud-pill {
+        padding: 3px 7px;
+        gap: 5px;
+      }
+      .hud-label {
+        font-size: 9px;
+      }
+      .hud-val {
+        font-size: 13px;
+      }
+      .meter-wrap {
+        min-width: 72px;
+      }
+      .icon-btn {
+        min-height: 36px;
+        min-width: 44px;
+        padding: 4px 8px;
+        font-size: 11px;
+      }
+      #hud-alert {
+        font-size: 11px;
+        padding: 2px 10px;
+      }
+      .tool-btn {
+        min-width: 114px;
+        min-height: 44px;
+        padding: 5px 10px;
+        gap: 7px;
+      }
+      .tool-swatch {
+        width: 22px;
+        height: 22px;
+        font-size: 11px;
+      }
+      .tool-name {
+        font-size: 13px;
+      }
+      #tool-hint {
+        display: none;
+      }
+      .overlay-card {
+        padding: 16px 18px;
+        gap: 10px;
+      }
+      .overlay-desc {
+        font-size: 13px;
+      }
+      .legend-row {
+        display: none;
+      }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-layer">
+    <div id="hud-header">
+      <!-- Top HUD -->
+      <div id="hud-top" class="hidden">
+        <div class="hud-group">
+          <div class="hud-pill">
+            <div>
+              <div class="hud-label" id="hud-sector-label">SECTOR 01</div>
+              <div class="hud-val" id="hud-sector-name" style="font-family: 'Chakra Petch', sans-serif; font-size: 14px;">Lobule Alpha</div>
+            </div>
+          </div>
+
+          <div class="hud-pill">
+            <div>
+              <div class="hud-label">BLOOD TOKENS</div>
+              <div class="hud-val val-tokens" id="hud-tokens">8</div>
+            </div>
+          </div>
+
+          <div class="hud-pill">
+            <div class="meter-wrap">
+              <div class="meter-head">
+                <span class="hud-label">REGEN</span>
+                <span class="hud-val val-regen" id="hud-regen">18%</span>
+              </div>
+              <div class="meter-bar">
+                <div class="meter-fill regen" id="hud-regen-fill" style="width: 18%;"></div>
+                <div class="meter-target" id="hud-regen-target" style="left: 70%;"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="hud-pill">
+            <div>
+              <div class="hud-label">SCAR / NECROSIS</div>
+              <div class="hud-val">
+                <span class="val-scar" id="hud-scar">14%</span>
+                <span style="color: var(--text-dim); font-size: 12px;"> / </span>
+                <span class="val-necrosis" id="hud-necrosis">0/4</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-group">
+          <div class="hud-pill">
+            <div class="meter-wrap" style="min-width: 82px;">
+              <div class="meter-head">
+                <span class="hud-label">CYCLE</span>
+                <span class="hud-val" id="hud-cycle" style="font-size: 13px; color: #ffe39c;">#1</span>
+              </div>
+              <div class="meter-bar">
+                <div class="meter-fill cycle" id="hud-cycle-fill" style="width: 0%;"></div>
+              </div>
+            </div>
+          </div>
+
+          <button class="icon-btn pulse-btn" id="btn-step" title="Advance Biological Cycle (Space)">PULSE</button>
+          <button class="icon-btn" id="btn-restart" title="Restart Sector (R)">RETRY</button>
+          <button class="icon-btn" id="btn-mute" title="Toggle Audio (M)">SFX ON</button>
+        </div>
+      </div>
+
+      <div id="hud-alert">CRIMSON WARNING: SCAR PRESSURE RISING</div>
+    </div>
+
+    <!-- Bottom Tool Dock -->
+    <div id="hud-bottom" class="hidden">
+      <div id="tool-hint">Select a tool and tap a highlighted cell to build your vascular blueprint.</div>
+      <div id="tool-dock">
+        <button class="tool-btn active" data-tool="vessel" id="tool-vessel">
+          <div class="tool-swatch swatch-vessel">1</div>
+          <div class="tool-meta">
+            <span class="tool-name">Blood Vessel</span>
+            <span class="tool-cost">2 Tokens · Supply</span>
+          </div>
+        </button>
+
+        <button class="tool-btn" data-tool="nutrient" id="tool-nutrient">
+          <div class="tool-swatch swatch-nutrient">2</div>
+          <div class="tool-meta">
+            <span class="tool-name">Nutrient Tile</span>
+            <span class="tool-cost">3 Tokens · 3×3 Boost</span>
+          </div>
+        </button>
+
+        <button class="tool-btn" data-tool="hepatocyte" id="tool-hepatocyte">
+          <div class="tool-swatch swatch-hepatocyte">3</div>
+          <div class="tool-meta">
+            <span class="tool-name">Hepatocyte</span>
+            <span class="tool-cost">2 Tokens · Divides</span>
+          </div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div id="overlay-title" class="overlay-backdrop">
+    <div class="overlay-card">
+      <div class="overlay-kicker">REGENERATIVE MEDICINE ARCHITECTURE</div>
+      <h1 class="overlay-title">HEPATIC BLUEPRINT</h1>
+      <p class="overlay-desc">
+        Humans can regrow up to 70% of a liver via rapid hepatocyte division—if fibrosis doesn't win first.
+        Route blood vessels, place nutrient hubs, and surround scar zones before crimson necrosis overtakes the sector.
+      </p>
+      <div class="legend-row">
+        <div class="legend-item">
+          <span class="legend-dot" style="background: #f24c58;"></span>
+          <strong>Vessels</strong>
+          <span>Extend blood supply</span>
+        </div>
+        <div class="legend-item">
+          <span class="legend-dot" style="background: #f5b83d;"></span>
+          <strong>Nutrients</strong>
+          <span>2× division &amp; shield</span>
+        </div>
+        <div class="legend-item">
+          <span class="legend-dot" style="background: #eb6b97;"></span>
+          <strong>Hepatocytes</strong>
+          <span>Surround &amp; clear scars</span>
+        </div>
+      </div>
+      <div class="sector-pills" id="title-sector-pills"></div>
+      <button class="primary-cta" id="btn-start">START REGENERATION</button>
+    </div>
+  </div>
+
+  <!-- Victory / Failure Modal -->
+  <div id="overlay-end" class="overlay-backdrop hidden">
+    <div class="overlay-card">
+      <div class="overlay-kicker" id="end-kicker">SECTOR REGENERATED</div>
+      <h2 class="overlay-title" id="end-title" style="font-size: 34px;">TISSUE RESTORED</h2>
+      <p class="overlay-desc" id="end-desc"></p>
+      <div class="modal-stats">
+        <div class="stat-box">
+          <span class="hud-label">REGEN</span>
+          <span class="hud-val val-regen" id="end-regen">74%</span>
+        </div>
+        <div class="stat-box">
+          <span class="hud-label">SCARS CLEARED</span>
+          <span class="hud-val" style="color: var(--healthy-green);" id="end-cleared">2</span>
+        </div>
+        <div class="stat-box">
+          <span class="hud-label">SCORE</span>
+          <span class="hud-val" style="color: var(--amber);" id="end-score">1240</span>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="primary-cta" id="btn-next-sector">NEXT SECTOR</button>
+        <button class="secondary-cta" id="btn-retry-end">RETRY SECTOR</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

@@ -1,0 +1,625 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Amyloid Origami</title>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #0b1118;
+      --panel-bg: rgba(14, 22, 32, 0.86);
+      --panel-border: rgba(132, 186, 206, 0.24);
+      --text-main: #edf4f7;
+      --text-muted: #93aab8;
+      --accent-teal: #38d9c0;
+      --accent-blue: #63b3ed;
+      --accent-emerald: #34d399;
+      --accent-amber: #f6ad55;
+      --accent-crimson: #f43f5e;
+      --accent-slate: #94a3b8;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+    }
+
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      display: block;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    /* HUD Shell */
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: calc(12px + var(--safe-top)) calc(16px + var(--safe-right)) calc(12px + var(--safe-bottom)) calc(16px + var(--safe-left));
+      z-index: 10;
+      transition: opacity 0.22s ease;
+    }
+
+    #hud.hidden {
+      opacity: 0;
+      visibility: hidden;
+    }
+
+    /* Top HUD Bar */
+    .hud-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hud-cluster {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .hud-pill {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(8px);
+      border-radius: 4px;
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+      clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+    }
+
+    .stat-block {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.1;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .stat-value {
+      font-family: 'Space Mono', monospace;
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .stat-value.teal { color: var(--accent-teal); }
+    .stat-value.amber { color: var(--accent-amber); }
+    .stat-value.crimson { color: var(--accent-crimson); }
+
+    /* Energy Landscape mini-canvas */
+    .landscape-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #landscape-canvas {
+      width: 96px;
+      height: 30px;
+      display: block;
+      border-radius: 2px;
+      background: rgba(7, 13, 20, 0.7);
+      border: 1px solid rgba(132, 186, 206, 0.18);
+    }
+
+    /* Fold Cycle Progress */
+    .cycle-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 96px;
+    }
+
+    .cycle-track {
+      width: 100%;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .cycle-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent-teal), var(--accent-amber), var(--accent-crimson));
+      transition: width 0.06s linear;
+    }
+
+    /* Icon Buttons */
+    .icon-btn {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: 0.06em;
+      min-width: 44px;
+      min-height: 40px;
+      padding: 6px 12px;
+      border-radius: 4px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+      clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 6px 100%, 0 calc(100% - 6px));
+    }
+
+    .icon-btn:hover, .icon-btn:focus-visible {
+      border-color: var(--accent-teal);
+      background: rgba(24, 40, 56, 0.94);
+      outline: none;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* Bottom Tool Dock */
+    .hud-bottom {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .status-tip {
+      background: rgba(11, 17, 24, 0.8);
+      border: 1px solid rgba(132, 186, 206, 0.2);
+      padding: 4px 14px;
+      border-radius: 3px;
+      font-size: 13px;
+      color: #cfe0ea;
+      letter-spacing: 0.03em;
+      text-align: center;
+      max-width: 92vw;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
+    }
+
+    .tool-dock {
+      pointer-events: auto;
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: nowrap;
+      max-width: 100%;
+    }
+
+    .tool-btn {
+      position: relative;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+      padding: 8px 14px;
+      min-width: 146px;
+      min-height: 54px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 3px;
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+      clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+      text-align: left;
+    }
+
+    .tool-btn:hover {
+      background: rgba(22, 35, 49, 0.94);
+      border-color: rgba(160, 215, 232, 0.5);
+    }
+
+    .tool-btn:active {
+      transform: scale(0.97);
+    }
+
+    .tool-btn.active {
+      background: rgba(20, 44, 54, 0.96);
+      border-color: var(--accent-teal);
+      box-shadow: 0 0 16px rgba(56, 217, 192, 0.28);
+    }
+
+    .tool-btn.active[data-tool="chaperone"] { border-color: var(--accent-emerald); box-shadow: 0 0 16px rgba(52, 211, 153, 0.28); }
+    .tool-btn.active[data-tool="barrier"]   { border-color: #cbd5e1; box-shadow: 0 0 16px rgba(203, 213, 225, 0.25); }
+    .tool-btn.active[data-tool="thermal"]   { border-color: var(--accent-amber); box-shadow: 0 0 16px rgba(246, 173, 85, 0.3); }
+    .tool-btn.active[data-tool="purge"]     { border-color: var(--accent-crimson); box-shadow: 0 0 16px rgba(244, 63, 94, 0.32); }
+
+    .tool-btn.disabled {
+      opacity: 0.52;
+    }
+
+    .tool-header {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .tool-name {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .tool-swatch {
+      width: 10px;
+      height: 10px;
+      display: inline-block;
+      transform: rotate(45deg);
+      flex-shrink: 0;
+    }
+
+    .tool-key {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.08);
+      padding: 1px 5px;
+      border-radius: 2px;
+    }
+
+    .tool-meta {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-muted);
+      font-family: 'Space Mono', monospace;
+    }
+
+    /* Overlays (Title & Game Over) */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 45%, rgba(11, 17, 24, 0.52), rgba(7, 11, 16, 0.84));
+      transition: opacity 0.25s ease;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+      visibility: hidden;
+    }
+
+    .overlay-card {
+      width: min(500px, 92vw);
+      background: rgba(13, 21, 31, 0.92);
+      border: 1px solid rgba(122, 186, 208, 0.34);
+      padding: 28px 30px;
+      text-align: center;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+      clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px));
+      position: relative;
+    }
+
+    .eyebrow {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      letter-spacing: 0.2em;
+      color: var(--accent-teal);
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .title-heading {
+      margin: 0 0 10px 0;
+      font-size: clamp(32px, 5vw, 46px);
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      line-height: 1.05;
+      color: var(--text-main);
+      text-shadow: 0 3px 18px rgba(56, 217, 192, 0.25);
+    }
+
+    .title-sub {
+      margin: 0 auto 18px auto;
+      font-size: 15px;
+      line-height: 1.45;
+      color: #c5d7e3;
+      max-width: 420px;
+    }
+
+    .legend-row {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+      margin-bottom: 22px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-dot {
+      width: 10px;
+      height: 10px;
+      transform: rotate(45deg);
+      display: inline-block;
+    }
+
+    .primary-btn {
+      background: linear-gradient(135deg, #2bb5a4, #38d9c0);
+      color: #07131a;
+      border: none;
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: 18px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 13px 32px;
+      min-height: 48px;
+      cursor: pointer;
+      clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+      transition: transform 0.12s ease, filter 0.15s ease;
+      box-shadow: 0 6px 24px rgba(56, 217, 192, 0.35);
+    }
+
+    .primary-btn:hover, .primary-btn:focus-visible {
+      filter: brightness(1.08);
+      outline: 2px solid #edf4f7;
+      outline-offset: 2px;
+    }
+
+    .primary-btn:active {
+      transform: scale(0.97);
+    }
+
+    .how-line {
+      margin-top: 14px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 18px 0 22px 0;
+    }
+
+    .summary-cell {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(132, 186, 206, 0.2);
+      padding: 10px 8px;
+    }
+
+    /* Responsive tweaks for editor pane & mobile landscape/portrait */
+    @media (max-width: 860px) {
+      .hud-pill { padding: 5px 9px; gap: 8px; }
+      .stat-value { font-size: 15px; }
+      .landscape-box { display: none; }
+      .tool-btn { min-width: 104px; padding: 7px 10px; min-height: 48px; }
+      .tool-name { font-size: 13px; }
+    }
+
+    @media (max-height: 460px) {
+      /* Compact phone landscape */
+      #hud {
+        padding: calc(6px + var(--safe-top)) calc(12px + var(--safe-right)) calc(6px + var(--safe-bottom)) calc(12px + var(--safe-left));
+      }
+      .hud-pill { padding: 4px 8px; }
+      .stat-label { font-size: 10px; }
+      .stat-value { font-size: 14px; }
+      .status-tip { display: none; }
+      .tool-btn { min-width: 96px; min-height: 44px; padding: 5px 8px; }
+      .tool-key { display: none; }
+      .overlay-card { padding: 16px 20px; }
+      .title-heading { font-size: 28px; margin-bottom: 6px; }
+      .title-sub { font-size: 13px; margin-bottom: 10px; }
+      .legend-row { margin-bottom: 12px; font-size: 12px; }
+    }
+
+    @media (pointer: coarse) {
+      .tool-key { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas" aria-label="Amyloid Origami Protein Grid"></canvas>
+
+  <!-- Active Gameplay HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <div class="hud-cluster">
+        <div class="hud-pill">
+          <div class="stat-block">
+            <span class="stat-label">Wave</span>
+            <span class="stat-value teal" id="hud-wave">01</span>
+          </div>
+          <div class="stat-block">
+            <span class="stat-label">Stability</span>
+            <span class="stat-value" id="hud-stability">100%</span>
+          </div>
+          <div class="landscape-box" title="Protein Folding Free Energy Landscape">
+            <canvas id="landscape-canvas" width="96" height="30"></canvas>
+          </div>
+        </div>
+
+        <div class="hud-pill">
+          <div class="stat-block">
+            <span class="stat-label">ATP Energy</span>
+            <span class="stat-value amber" id="hud-energy">80</span>
+          </div>
+          <div class="cycle-wrap">
+            <span class="stat-label">Fold Tick</span>
+            <div class="cycle-track"><div class="cycle-fill" id="hud-cycle-fill"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-cluster">
+        <div class="hud-pill">
+          <div class="stat-block">
+            <span class="stat-label">Score</span>
+            <span class="stat-value" id="hud-score">0</span>
+          </div>
+        </div>
+        <button class="icon-btn" id="btn-pause" type="button" aria-label="Pause or Resume">PAUSE</button>
+        <button class="icon-btn" id="btn-mute" type="button" aria-label="Toggle Audio">SFX ON</button>
+        <button class="icon-btn" id="btn-restart" type="button" aria-label="Restart">RESET</button>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="status-tip" id="hud-tip">Select a tool and click a tile to contain the misfold cascade.</div>
+      <div class="tool-dock" role="toolbar" aria-label="Biophysics Containment Tools">
+        <button class="tool-btn active" data-tool="chaperone" id="tool-chaperone" type="button">
+          <div class="tool-header">
+            <span class="tool-name"><span class="tool-swatch" style="background:#34d399"></span>Chaperone</span>
+            <span class="tool-key">1</span>
+          </div>
+          <div class="tool-meta"><span id="meta-chaperone">25 ATP</span><span>SHIELD</span></div>
+        </button>
+
+        <button class="tool-btn" data-tool="barrier" id="tool-barrier" type="button">
+          <div class="tool-header">
+            <span class="tool-name"><span class="tool-swatch" style="background:#cbd5e1"></span>Barrier</span>
+            <span class="tool-key">2</span>
+          </div>
+          <div class="tool-meta"><span id="meta-barrier">15 ATP</span><span>ISOLATE</span></div>
+        </button>
+
+        <button class="tool-btn" data-tool="thermal" id="tool-thermal" type="button">
+          <div class="tool-header">
+            <span class="tool-name"><span class="tool-swatch" style="background:#f6ad55"></span>Thermal</span>
+            <span class="tool-key">3</span>
+          </div>
+          <div class="tool-meta"><span id="meta-thermal">35 ATP</span><span id="cd-thermal">READY</span></div>
+        </button>
+
+        <button class="tool-btn" data-tool="purge" id="tool-purge" type="button">
+          <div class="tool-header">
+            <span class="tool-name"><span class="tool-swatch" style="background:#f43f5e"></span>Grid Purge</span>
+            <span class="tool-key">4</span>
+          </div>
+          <div class="tool-meta"><span id="meta-purge">60 ATP</span><span id="charges-purge">x2</span></div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div id="title-overlay" class="overlay">
+    <div class="overlay-card">
+      <div class="eyebrow">Structural Biophysics Containment</div>
+      <h1 class="title-heading">AMYLOID ORIGAMI</h1>
+      <p class="title-sub">
+        A single misfolded prion folds neighbors into indestructible amyloid clumps. Deploy chaperones, barriers, thermal pulses, and grid purges before the cascade locks the lattice.
+      </p>
+      <div class="legend-row">
+        <span class="legend-item"><span class="legend-dot" style="background:#38d9c0"></span>Normal Ribbon</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#f43f5e"></span>Prion Seed</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#34d399"></span>Chaperone</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#cbd5e1"></span>Barrier</span>
+      </div>
+      <button id="btn-start" class="primary-btn" type="button">Begin Containment</button>
+      <div class="how-line" id="title-how-line">Keys 1–4 select tools · Click tile to act · Space for Thermal Pulse</div>
+    </div>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div id="gameover-overlay" class="overlay hidden">
+    <div class="overlay-card">
+      <div class="eyebrow" style="color:#f43f5e">Runaway Amyloid Cascade</div>
+      <h2 class="title-heading" style="font-size:34px">LATTICE LOCKED</h2>
+      <p class="title-sub" id="gameover-reason">Indestructible beta-sheet clumps overwhelmed native protein stability.</p>
+      <div class="summary-grid">
+        <div class="summary-cell">
+          <div class="stat-label">Score</div>
+          <div class="stat-value teal" id="go-score">0</div>
+        </div>
+        <div class="summary-cell">
+          <div class="stat-label">Wave</div>
+          <div class="stat-value amber" id="go-wave">1</div>
+        </div>
+        <div class="summary-cell">
+          <div class="stat-label">Refolded</div>
+          <div class="stat-value" id="go-refolded">0</div>
+        </div>
+      </div>
+      <button id="btn-retry" class="primary-btn" type="button">Restart Assay</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>
